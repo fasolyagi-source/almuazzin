@@ -1,4 +1,4 @@
-const CACHE_NAME = 'muezzin-v3';
+const CACHE_NAME = 'almuazzin-cache-v5';
 const ASSETS = [
   './',
   './index.html',
@@ -7,57 +7,75 @@ const ASSETS = [
   './icon-512.png'
 ];
 
-self.addEventListener('install', event => {
+self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS)).catch(() => {})
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {})
   );
   self.skipWaiting();
 });
 
-self.addEventListener('activate', event => {
+self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();
 });
 
-self.addEventListener('fetch', event => {
+self.addEventListener('fetch', (event) => {
   if (event.request.url.includes('api.aladhan.com') || event.request.url.includes('.mp3')) {
+    event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
     return;
   }
   event.respondWith(
-    caches.match(event.request).then(cached => cached || fetch(event.request))
+    caches.match(event.request).then((cached) => cached || fetch(event.request))
   );
 });
 
-self.addEventListener('message', event => {
-  if (event.data && event.data.type === 'UPDATE_LIVE_WIDGET') {
-    const { prayerName, prayerTime, remainingText } = event.data;
-    self.registration.showNotification(`🕌 الصلاة القادمة: ${prayerName} (${prayerTime})`, {
-      body: `المتبقي على الأذان: ${remainingText}`,
+self.addEventListener('message', (event) => {
+  if (!event.data) return;
+
+  if (event.data.type === 'UPDATE_WIDGET') {
+    self.registration.showNotification(event.data.title, {
+      body: event.data.body,
       icon: 'icon-192.png',
       badge: 'icon-192.png',
-      tag: 'muezzin-live-widget',
+      tag: 'next-prayer-widget',
       renotify: false,
       silent: true,
-      ongoing: true
+      ongoing: true,
+      actions: [
+        { action: 'close_widget', title: '✖️ إغلاق' }
+      ]
     });
-  }
-  if (event.data && event.data.type === 'CLOSE_LIVE_WIDGET') {
-    self.registration.getNotifications({ tag: 'muezzin-live-widget' }).then(list => {
-      list.forEach(n => n.close());
+  } else if (event.data.type === 'CLEAR_WIDGET') {
+    self.registration.getNotifications({ tag: 'next-prayer-widget' }).then((notifications) => {
+      notifications.forEach((n) => n.close());
     });
   }
 });
 
-self.addEventListener('notificationclick', event => {
+self.addEventListener('notificationclick', (event) => {
+  if (event.action === 'close_widget') {
+    event.notification.close();
+    event.waitUntil(
+      clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+        clientList.forEach((client) => {
+          client.postMessage({ type: 'WIDGET_CLOSED_BY_USER' });
+        });
+      })
+    );
+    return;
+  }
+
   event.notification.close();
   event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientList => {
-      if (clientList.length > 0) return clientList[0].focus();
-      return clients.openWindow('./index.html');
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) return client.focus();
+      }
+      if (clients.openWindow) return clients.openWindow('./');
     })
   );
 });
