@@ -78,23 +78,22 @@
             background: var(--primary); color: white; font-weight: bold; cursor: pointer;
         }
         .qada-btns button.minus { background: #dc3545; }
+        .phone-top-indicator {
+            width: 0; height: 0; margin: 0 auto -6px auto;
+            border-left: 10px solid transparent; border-right: 10px solid transparent;
+            border-bottom: 14px solid var(--primary);
+        }
         .compass-wrapper {
-            position: relative; width: 240px; height: 240px; margin: 16px auto;
+            position: relative; width: 240px; height: 240px; margin: 6px auto 15px auto;
             border-radius: 50%; border: 6px solid var(--primary);
             background: radial-gradient(circle, #ffffff 60%, #e9ecef 100%);
             display: flex; align-items: center; justify-content: center;
             box-shadow: inset 0 0 15px rgba(0,0,0,0.08);
-            transition: border-color 0.3s, box-shadow 0.3s;
+            transition: border-color 0.25s, box-shadow 0.25s;
         }
         .compass-wrapper.aligned {
             border-color: #198754;
-            box-shadow: 0 0 20px rgba(25, 135, 84, 0.45), inset 0 0 15px rgba(25, 135, 84, 0.15);
-        }
-        .phone-top-marker {
-            position: absolute; top: -14px; left: 50%; transform: translateX(-50%);
-            width: 0; height: 0;
-            border-left: 10px solid transparent; border-right: 10px solid transparent;
-            border-top: 14px solid #dc3545; z-index: 5;
+            box-shadow: 0 0 22px rgba(25, 135, 84, 0.45), inset 0 0 15px rgba(25, 135, 84, 0.15);
         }
         .compass-dial {
             position: absolute; width: 100%; height: 100%; border-radius: 50%;
@@ -110,27 +109,28 @@
             display: flex; justify-content: center; align-items: flex-start;
         }
         .qibla-arrow {
-            width: 0; height: 0; margin-top: 24px;
+            width: 0; height: 0; margin-top: 22px;
             border-left: 13px solid transparent; border-right: 13px solid transparent;
-            border-bottom: 46px solid var(--accent);
+            border-bottom: 48px solid var(--accent);
             filter: drop-shadow(0 2px 4px rgba(0,0,0,0.25));
         }
         .kaaba-center {
             width: 36px; height: 36px; background: #1c1c1c; border: 2px solid var(--accent);
-            border-radius: 8px; z-index: 3; display: flex; align-items: center; justify-content: center;
+            border-radius: 6px; z-index: 2; display: flex; align-items: center; justify-content: center;
             color: var(--accent); font-size: 1.05rem;
         }
-        .compass-readout {
+        .compass-metrics {
             display: flex; justify-content: space-around; background: #f8f9fa;
-            padding: 8px; border-radius: 10px; margin-bottom: 10px; font-size: 0.85rem;
-            border: 1px solid var(--border);
+            padding: 10px; border-radius: 12px; margin-bottom: 10px; border: 1px solid var(--border);
+            font-size: 0.85rem;
         }
         .form-group { margin-bottom: 12px; }
         .form-group label { display: block; font-size: 0.88rem; margin-bottom: 5px; font-weight: 600; }
-        select, input[type="number"] {
+        select, input[type="number"], input[type="range"] {
             width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--border);
             background: #fff; font-size: 0.95rem;
         }
+        input[type="range"] { padding: 4px 0; border: none; accent-color: var(--primary); }
         .btn {
             width: 100%; padding: 11px; border: none; border-radius: 10px;
             background: var(--primary); color: white; font-size: 0.95rem; font-weight: bold;
@@ -138,7 +138,7 @@
         }
         .btn:active { opacity: 0.85; }
         .btn-outline { background: transparent; border: 1.5px solid var(--primary); color: var(--primary); margin-top: 8px; }
-        .switch-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; }
+        .switch-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; gap: 10px; }
         .nav-bar {
             position: fixed; bottom: 0; left: 0; right: 0; background: white;
             display: flex; border-top: 1px solid var(--border);
@@ -151,6 +151,7 @@
         .nav-item.active { color: var(--primary); font-weight: bold; border-top: 3px solid var(--primary); }
         .nav-item span { display: block; font-size: 1.2rem; margin-bottom: 2px; }
         .badge { background: #e8f5e9; color: var(--primary); padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; display: inline-block; }
+        .status-pill { padding: 8px 12px; border-radius: 10px; font-size: 0.83rem; margin-top: 10px; background: #f8f9fa; border: 1px solid var(--border); }
     </style>
 </head>
 <body>
@@ -186,12 +187,12 @@
         <div id="tab-qibla" class="tab-content">
             <div class="card" style="text-align: center;">
                 <div class="section-title" style="justify-content: center;">🧭 بوصلة اتجاه القبلة</div>
-                <div class="compass-readout">
-                    <span>زاوية القبلة: <strong id="qiblaAngleText">--°</strong></span>
-                    <span>اتجاه الهاتف: <strong id="phoneHeadingText">--°</strong></span>
+                <div class="compass-metrics">
+                    <div>زاوية القبلة: <strong id="qiblaAngleText" style="color:var(--primary);">--°</strong></div>
+                    <div>اتجاه الهاتف: <strong id="deviceHeadingText" style="color:var(--primary);">--°</strong></div>
                 </div>
+                <div class="phone-top-indicator" title="مقدمة الهاتف"></div>
                 <div class="compass-wrapper" id="compassWrapper">
-                    <div class="phone-top-marker" title="مقدمة الهاتف"></div>
                     <div class="compass-dial" id="compassDial">
                         <span class="dir-n">N</span>
                         <span class="dir-s">S</span>
@@ -203,12 +204,30 @@
                     </div>
                     <div class="kaaba-center">🕋</div>
                 </div>
-                <button class="btn" id="startCompassBtn" onclick="startCompass()">🧭 تفعيل البوصلة الحية</button>
-                <p id="compassStatus" style="font-size: 0.82rem; color: var(--muted); margin-top: 8px;">حرّك الهاتف بشكل رقم 8 لمعايرة المستشعر وضعه أفقياً</p>
+                <button class="btn" onclick="startCompass()">🧭 تفعيل / إعادة معايرة البوصلة</button>
+                <div class="status-pill" id="compassStatus">جاري انتظار قراءة مستشعر البوصلة...</div>
+
+                <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); text-align: right;">
+                    <label for="manualHeadingSlider" style="font-size: 0.82rem; color: var(--muted); display: block; margin-bottom: 4px;">
+                        معايرة يدوية (في حال حظر المتصفح للمستشعر):
+                    </label>
+                    <input type="range" id="manualHeadingSlider" min="0" max="359" value="0" oninput="manualRotateCompass(this.value)">
+                </div>
             </div>
         </div>
 
         <div id="tab-settings" class="tab-content">
+            <div class="card">
+                <div class="section-title">📱 ودجت الشاشة الخارجية وشاشة القفل</div>
+                <div class="switch-row">
+                    <span>إظهار ودجت الصلاة القادمة على شاشة القفل (مع زر ✖️ إغلاق)</span>
+                    <input type="checkbox" id="lockscreenWidgetEnabled" checked onchange="toggleLockscreenWidget()">
+                </div>
+                <p style="font-size: 0.8rem; color: var(--muted); margin-top: 4px;">
+                    يعرض اسم الصلاة القادمة والوقت المتبقي في شاشة القفل وشريط الإشعارات، ويمكن إغلاقه بضغطة واحدة من زر ✖️ داخل الإشعار.
+                </p>
+            </div>
+
             <div class="card">
                 <div class="section-title">🔊 صوت المؤذن والتنبيهات</div>
                 <div class="form-group">
@@ -229,15 +248,11 @@
                 <hr style="margin: 14px 0; border: 0; border-top: 1px solid var(--border);">
 
                 <div class="switch-row">
-                    <span>ودجت الصلاة القادمة على شاشة القفل</span>
-                    <input type="checkbox" id="lockscreenWidget" checked onchange="toggleLockscreenWidget()">
-                </div>
-                <div class="switch-row">
                     <span>تفعيل صوت الأذان تلقائياً</span>
                     <input type="checkbox" id="adhanEnabled" checked onchange="saveSettings()">
                 </div>
                 <div class="switch-row">
-                    <span>تذكير قبل الصلاة (بالدقائق)</span>
+                    <span>تذكير قبل الأذان (بالدقائق)</span>
                     <input type="number" id="preReminderMins" value="5" min="0" max="60" style="width: 75px;" onchange="saveSettings()">
                 </div>
                 <div class="switch-row">
@@ -287,16 +302,17 @@
         let qiblaAngle = 164;
         let lastTriggeredKey = "";
         let lastWidgetMinute = "";
-        let compassActive = false;
-        let usingAbsoluteSensor = false;
         let smoothedHeading = null;
+        let sensorActive = false;
+        let usingAbsoluteSensor = false;
+        let sensorWatchdog = null;
 
         function switchTab(tabId, btn) {
             document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
             document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
             document.getElementById('tab-' + tabId).classList.add('active');
             btn.classList.add('active');
-            if (tabId === 'qibla' && !compassActive) {
+            if (tabId === 'qibla') {
                 startCompass();
             }
         }
@@ -304,30 +320,74 @@
         function loadSettings() {
             const saved = JSON.parse(localStorage.getItem('muezzin_settings') || '{}');
             if (saved.muezzin !== undefined) document.getElementById('muezzinSelect').value = saved.muezzin;
-            if (saved.lockscreenWidget !== undefined) document.getElementById('lockscreenWidget').checked = saved.lockscreenWidget;
             if (saved.adhanEnabled !== undefined) document.getElementById('adhanEnabled').checked = saved.adhanEnabled;
-            if (saved.preReminderMins !== undefined) document.getElementById('preReminderMins').value = saved.preReminderMins;
+            if (saved.preReminderMins !== undefined) {
+                document.getElementById('preReminderMins').value = saved.preReminderMins;
+            } else {
+                document.getElementById('preReminderMins').value = 5;
+            }
             if (saved.fridayReminder !== undefined) document.getElementById('fridayReminder').checked = saved.fridayReminder;
             if (saved.calcMethod !== undefined) document.getElementById('calcMethod').value = saved.calcMethod;
+            if (saved.lockscreenWidgetEnabled !== undefined) {
+                document.getElementById('lockscreenWidgetEnabled').checked = saved.lockscreenWidgetEnabled;
+            }
         }
 
         function saveSettings() {
             const settings = {
                 muezzin: document.getElementById('muezzinSelect').value,
-                lockscreenWidget: document.getElementById('lockscreenWidget').checked,
                 adhanEnabled: document.getElementById('adhanEnabled').checked,
-                preReminderMins: parseInt(document.getElementById('preReminderMins').value) || 5,
+                preReminderMins: parseInt(document.getElementById('preReminderMins').value) || 0,
                 fridayReminder: document.getElementById('fridayReminder').checked,
-                calcMethod: document.getElementById('calcMethod').value
+                calcMethod: document.getElementById('calcMethod').value,
+                lockscreenWidgetEnabled: document.getElementById('lockscreenWidgetEnabled').checked
             };
             localStorage.setItem('muezzin_settings', JSON.stringify(settings));
         }
 
         function toggleLockscreenWidget() {
             saveSettings();
-            lastWidgetMinute = "";
-            if (!document.getElementById('lockscreenWidget').checked && navigator.serviceWorker && navigator.serviceWorker.controller) {
-                navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_WIDGET' });
+            const enabled = document.getElementById('lockscreenWidgetEnabled').checked;
+            if (!enabled) {
+                closeLockscreenWidget();
+            } else {
+                lastWidgetMinute = "";
+                requestNotificationsAndLocation();
+            }
+        }
+
+        function closeLockscreenWidget() {
+            if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+                navigator.serviceWorker.controller.postMessage({ type: 'CLOSE_WIDGET' });
+            } else if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.ready.then(reg => {
+                    reg.getNotifications({ tag: 'muezzin-live-widget' }).then(list => list.forEach(n => n.close()));
+                });
+            }
+        }
+
+        function updateLockscreenWidget(nextPrayer, nextTimeStr, remainingText) {
+            if (!document.getElementById('lockscreenWidgetEnabled').checked) return;
+            if (!("Notification" in window) || Notification.permission !== "granted") return;
+
+            const title = `🕌 الصلاة القادمة: ${PRAYER_NAMES_AR[nextPrayer]} (${nextTimeStr})`;
+            const body = `المتبقي للأذان: ${remainingText}`;
+
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.ready.then(reg => {
+                    reg.showNotification(title, {
+                        body: body,
+                        icon: 'icon-192.png',
+                        badge: 'icon-192.png',
+                        tag: 'muezzin-live-widget',
+                        renotify: false,
+                        ongoing: true,
+                        silent: true,
+                        actions: [
+                            { action: 'close_widget', title: '✖️ إغلاق' }
+                        ]
+                    });
+                }).catch(() => {});
             }
         }
 
@@ -400,84 +460,95 @@
 
         function startCompass() {
             const statusEl = document.getElementById('compassStatus');
+            window.removeEventListener('deviceorientationabsolute', handleAbsoluteOrientation, true);
+            window.removeEventListener('deviceorientation', handleRelativeOrientation, true);
+            sensorActive = false;
+            usingAbsoluteSensor = false;
+            smoothedHeading = null;
+
             if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
                 DeviceOrientationEvent.requestPermission().then(res => {
                     if (res === 'granted') {
-                        window.addEventListener('deviceorientation', handleStandardOrientation, true);
-                        compassActive = true;
-                        statusEl.textContent = "✅ البوصلة نشطة الآن";
+                        attachCompassListeners();
                     } else {
-                        statusEl.textContent = "⚠️ تم رفض إذن الوصول للبوصلة";
+                        statusEl.textContent = "⚠️ تم رفض إذن البوصلة من المتصفح";
                     }
                 }).catch(() => {
-                    statusEl.textContent = "⚠️ تعذر تفعيل مستشعر البوصلة";
+                    statusEl.textContent = "⚠️ تعذر طلب إذن البوصلة";
                 });
-            } else if ('ondeviceorientationabsolute' in window) {
-                window.addEventListener('deviceorientationabsolute', handleAbsoluteOrientation, true);
-                window.addEventListener('deviceorientation', handleFallbackOrientation, true);
-                compassActive = true;
-                statusEl.textContent = "✅ البوصلة نشطة - وجّه مقدمة الهاتف نحو السهم الذهبي";
-            } else if ('ondeviceorientation' in window) {
-                window.addEventListener('deviceorientation', handleStandardOrientation, true);
-                compassActive = true;
-                statusEl.textContent = "✅ البوصلة نشطة - وجّه مقدمة الهاتف نحو السهم الذهبي";
+            } else if ('DeviceOrientationEvent' in window) {
+                attachCompassListeners();
             } else {
-                statusEl.textContent = "⚠️ جهازك أو متصفحك لا يدعم مستشعر البوصلة";
+                statusEl.textContent = "⚠️ هذا المتصفح لا يدعم مستشعر البوصلة";
             }
+        }
+
+        function attachCompassListeners() {
+            const statusEl = document.getElementById('compassStatus');
+            statusEl.textContent = "🔄 جاري الاتصال بمستشعر البوصلة...";
+            window.addEventListener('deviceorientationabsolute', handleAbsoluteOrientation, true);
+            window.addEventListener('deviceorientation', handleRelativeOrientation, true);
+
+            clearTimeout(sensorWatchdog);
+            sensorWatchdog = setTimeout(() => {
+                if (!sensorActive) {
+                    statusEl.innerHTML = "⚠️ المستشعر لم يستجب. فعّل <b>أجهزة استشعار الحركة</b> من إعدادات Chrome أو استخدم شريط المعايرة أدناه.";
+                }
+            }, 2500);
         }
 
         function handleAbsoluteOrientation(event) {
             if (event.alpha !== null && event.alpha !== undefined) {
                 usingAbsoluteSensor = true;
-                const heading = (360 - event.alpha) % 360;
+                let heading = (360 - event.alpha) % 360;
                 updateCompassUI(heading);
             }
         }
 
-        function handleFallbackOrientation(event) {
+        function handleRelativeOrientation(event) {
             if (usingAbsoluteSensor) return;
-            handleStandardOrientation(event);
-        }
-
-        function handleStandardOrientation(event) {
             let heading = null;
-            if (typeof event.webkitCompassHeading === 'number') {
+            if (event.webkitCompassHeading !== undefined && event.webkitCompassHeading !== null) {
                 heading = event.webkitCompassHeading;
             } else if (event.alpha !== null && event.alpha !== undefined) {
                 heading = (360 - event.alpha) % 360;
             }
-            if (heading !== null && !isNaN(heading)) {
+            if (heading !== null) {
                 updateCompassUI(heading);
             }
         }
 
+        function manualRotateCompass(val) {
+            updateCompassUI(parseFloat(val));
+        }
+
         function updateCompassUI(rawHeading) {
+            sensorActive = true;
             if (smoothedHeading === null) {
                 smoothedHeading = rawHeading;
             } else {
-                let delta = rawHeading - smoothedHeading;
-                if (delta > 180) delta -= 360;
-                if (delta < -180) delta += 360;
-                smoothedHeading = (smoothedHeading + delta * 0.25 + 360) % 360;
+                let diff = rawHeading - smoothedHeading;
+                if (diff > 180) diff -= 360;
+                if (diff < -180) diff += 360;
+                smoothedHeading = (smoothedHeading + diff * 0.25 + 360) % 360;
             }
 
             const roundedHeading = Math.round(smoothedHeading);
-            document.getElementById('phoneHeadingText').textContent = roundedHeading + '°';
+            document.getElementById('deviceHeadingText').textContent = roundedHeading + '°';
             document.getElementById('compassDial').style.transform = `rotate(${-smoothedHeading}deg)`;
 
-            let diff = Math.abs(smoothedHeading - qiblaAngle);
-            if (diff > 180) diff = 360 - diff;
-
+            let angleDiff = Math.abs(((smoothedHeading - qiblaAngle + 540) % 360) - 180);
             const wrapper = document.getElementById('compassWrapper');
             const statusEl = document.getElementById('compassStatus');
-            if (diff <= 5) {
+
+            if (angleDiff <= 5) {
                 wrapper.classList.add('aligned');
-                statusEl.textContent = "🕋 أنت الآن باتجاه القبلة تماماً!";
-                statusEl.style.color = "#198754";
+                statusEl.textContent = "✅ أنت الآن باتجاه القبلة تماماً";
+                statusEl.style.color = "#0f5132";
                 statusEl.style.fontWeight = "bold";
             } else {
                 wrapper.classList.remove('aligned');
-                statusEl.textContent = `متبقي ${Math.round(diff)}° لمطابقة اتجاه القبلة`;
+                statusEl.textContent = `حرّك الهاتف حتى يتطابق السهم الذهبي مع المثلث العلوي (الفرق ${Math.round(angleDiff)}°)`;
                 statusEl.style.color = "var(--muted)";
                 statusEl.style.fontWeight = "normal";
             }
@@ -502,37 +573,6 @@
                 }
             } catch (e) {
                 document.getElementById('locationText').textContent = "⚠️ تعذر جلب المواقيت، تحقق من الإنترنت";
-            }
-        }
-
-        function updateLockscreenWidgetNotification(nextPrayer, remainingStr) {
-            if (!document.getElementById('lockscreenWidget').checked) return;
-            if (!("Notification" in window) || Notification.permission !== "granted") return;
-
-            const title = `🕌 الصلاة القادمة: ${PRAYER_NAMES_AR[nextPrayer]} (${prayerTimes[nextPrayer]})`;
-            const body = `المتبقي للأذان: ${remainingStr}`;
-
-            if (navigator.serviceWorker && navigator.serviceWorker.controller) {
-                navigator.serviceWorker.controller.postMessage({
-                    type: 'UPDATE_WIDGET',
-                    title: title,
-                    body: body
-                });
-            } else if (navigator.serviceWorker) {
-                navigator.serviceWorker.ready.then(reg => {
-                    reg.showNotification(title, {
-                        body: body,
-                        icon: 'icon-192.png',
-                        badge: 'icon-192.png',
-                        tag: 'next-prayer-widget',
-                        renotify: false,
-                        silent: true,
-                        ongoing: true,
-                        actions: [
-                            { action: 'close_widget', title: '✖️ إغلاق' }
-                        ]
-                    });
-                });
             }
         }
 
@@ -565,15 +605,18 @@
 
             document.getElementById('nextPrayerName').textContent = `الصلاة القادمة: ${PRAYER_NAMES_AR[nextPrayer]}`;
             const diff = Math.max(0, Math.floor((nextDate - now) / 1000));
-            const hrs = String(Math.floor(diff / 3600)).padStart(2, '0');
-            const mins = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
+            const hrsNum = Math.floor(diff / 3600);
+            const minsNum = Math.floor((diff % 3600) / 60);
+            const hrs = String(hrsNum).padStart(2, '0');
+            const mins = String(minsNum).padStart(2, '0');
             const secs = String(diff % 60).padStart(2, '0');
             document.getElementById('countdownTimer').textContent = `${hrs}:${mins}:${secs}`;
 
-            const minuteStamp = `${now.getHours()}:${now.getMinutes()}_${nextPrayer}`;
-            if (lastWidgetMinute !== minuteStamp) {
-                lastWidgetMinute = minuteStamp;
-                updateLockscreenWidgetNotification(nextPrayer, `${hrs} ساعة و ${mins} دقيقة`);
+            const currentMinuteKey = `${now.getHours()}:${now.getMinutes()}`;
+            if (lastWidgetMinute !== currentMinuteKey) {
+                lastWidgetMinute = currentMinuteKey;
+                const remText = hrsNum > 0 ? `${hrsNum} ساعة و ${minsNum} دقيقة` : `${minsNum} دقيقة`;
+                updateLockscreenWidget(nextPrayer, prayerTimes[nextPrayer], remText);
             }
 
             checkReminders(now, nextPrayer, diff);
@@ -599,7 +642,7 @@
                 const preKey = `pre_${dateStr}_${nextPrayer}`;
                 if (lastTriggeredKey !== preKey) {
                     lastTriggeredKey = preKey;
-                    sendNotification(`اقترب موعد صلاة ${PRAYER_NAMES_AR[nextPrayer]}`, `متبقي ${preMins} دقيقة على الأذان`);
+                    sendNotification(`اقترب موعد صلاة ${PRAYER_NAMES_AR[nextPrayer]}`, `متبقي ${preMins} دقائق على الأذان`);
                 }
             }
 
@@ -614,9 +657,11 @@
 
         function sendNotification(title, body) {
             if ("Notification" in window && Notification.permission === "granted") {
-                if (navigator.serviceWorker) {
+                if ('serviceWorker' in navigator) {
                     navigator.serviceWorker.ready.then(reg => {
-                        reg.showNotification(title, { body: body, icon: "icon-192.png" });
+                        reg.showNotification(title, { body: body, icon: "icon-192.png", tag: "muezzin-alert" });
+                    }).catch(() => {
+                        new Notification(title, { body: body, icon: "icon-192.png" });
                     });
                 } else {
                     new Notification(title, { body: body, icon: "icon-192.png" });
@@ -626,9 +671,15 @@
 
         function requestNotificationsAndLocation() {
             if ("Notification" in window && Notification.permission !== "granted") {
-                Notification.requestPermission().then(() => {
-                    lastWidgetMinute = "";
+                Notification.requestPermission().then(perm => {
+                    if (perm === "granted") {
+                        lastWidgetMinute = "";
+                        updateCountdownAndAlerts();
+                    }
                 });
+            } else {
+                lastWidgetMinute = "";
+                updateCountdownAndAlerts();
             }
             updateLocationAndTimes();
         }
@@ -653,6 +704,18 @@
             }
         }
 
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.addEventListener('message', event => {
+                if (event.data && event.data.type === 'WIDGET_CLOSED_BY_USER') {
+                    const checkbox = document.getElementById('lockscreenWidgetEnabled');
+                    if (checkbox) {
+                        checkbox.checked = false;
+                        saveSettings();
+                    }
+                }
+            });
+        }
+
         window.addEventListener('DOMContentLoaded', () => {
             loadSettings();
             renderQada();
@@ -661,12 +724,6 @@
             setInterval(updateCountdownAndAlerts, 1000);
             if ('serviceWorker' in navigator) {
                 navigator.serviceWorker.register('sw.js').catch(() => {});
-                navigator.serviceWorker.addEventListener('message', (event) => {
-                    if (event.data && event.data.type === 'WIDGET_CLOSED_BY_USER') {
-                        document.getElementById('lockscreenWidget').checked = false;
-                        saveSettings();
-                    }
-                });
             }
         });
     </script>
