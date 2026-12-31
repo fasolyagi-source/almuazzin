@@ -332,7 +332,7 @@
                 pos => {
                     userLat = pos.coords.latitude;
                     userLon = pos.coords.longitude;
-                    document.getElementById('locationText').textContent = `تم تحديد الموقع (${userLat.toFixed(2)}, ${userLon.toFixed(2)})`;
+                    document.getElementById('locationText').textContent = 'تم تحديد الموقع (' + userLat.toFixed(2) + ', ' + userLon.toFixed(2) + ')';
                     calcQibla(userLat, userLon);
                     getTimings(userLat, userLon);
                 },
@@ -356,7 +356,7 @@
         const y = Math.sin(kLon - uLon);
         const x = Math.cos(uLat) * Math.tan(kLat) - Math.sin(uLat) * Math.cos(kLon - uLon);
         qiblaAngle = ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
-        document.getElementById('qiblaPointer').style.transform = `translateX(-50%) rotate(${qiblaAngle}deg)`;
+        document.getElementById('qiblaPointer').style.transform = 'translateX(-50%) rotate(' + qiblaAngle + 'deg)';
     }
 
     function startCompassListener() {
@@ -390,17 +390,17 @@
         }
 
         if (heading !== null) {
-            document.getElementById('compassRing').style.transform = `rotate(${-heading}deg)`;
+            document.getElementById('compassRing').style.transform = 'rotate(' + (-heading) + 'deg)';
             let diff = Math.abs(heading - qiblaAngle);
             if (diff > 180) diff = 360 - diff;
 
             const status = document.getElementById('qiblaStatus');
             if (diff <= 5) {
                 status.style.color = '#198754';
-                status.textContent = `✅ أنت باتجاه القبلة تماماً (${Math.round(qiblaAngle)}°)`;
+                status.textContent = '✅ أنت باتجاه القبلة تماماً (' + Math.round(qiblaAngle) + '°)';
             } else {
                 status.style.color = 'var(--primary)';
-                status.textContent = `زاوية القبلة: ${Math.round(qiblaAngle)}° | اتجاهك: ${Math.round(heading)}°`;
+                status.textContent = 'زاوية القبلة: ' + Math.round(qiblaAngle) + '° | اتجاهك: ' + Math.round(heading) + '°';
             }
         }
     }
@@ -408,7 +408,7 @@
     async function getTimings(lat, lon) {
         try {
             const apiHost = ['api', 'aladhan', 'com'].join('.');
-            const url = `https://${apiHost}/v1/timings?latitude=${lat}&longitude=${lon}&method=4`;
+            const url = 'https://' + apiHost + '/v1/timings?latitude=' + lat + '&longitude=' + lon + '&method=4';
             const res = await fetch(url);
             const json = await res.json();
             timings = json.data.timings;
@@ -429,14 +429,33 @@
             const row = document.createElement('div');
             row.className = 'prayer-row';
             row.id = 'row-' + key;
-            const isFard = key !== 'Sunrise';
-            row.innerHTML = `
-                <div class="prayer-info">
-                    ${isFard ? `<input type="checkbox" class="prayer-check" ${saved[key] ? 'checked' : ''} onchange="toggleLog('${key}', this.checked)">` : '<span>🌅</span>'}
-                    <span>${prayerNames[key]}</span>
-                </div>
-                <div class="prayer-time">${timings[key]}</div>
-            `;
+
+            const info = document.createElement('div');
+            info.className = 'prayer-info';
+
+            if (key !== 'Sunrise') {
+                const chk = document.createElement('input');
+                chk.type = 'checkbox';
+                chk.className = 'prayer-check';
+                chk.checked = !!saved[key];
+                chk.onchange = () => toggleLog(key, chk.checked);
+                info.appendChild(chk);
+            } else {
+                const sun = document.createElement('span');
+                sun.textContent = '🌅';
+                info.appendChild(sun);
+            }
+
+            const nameSpan = document.createElement('span');
+            nameSpan.textContent = prayerNames[key];
+            info.appendChild(nameSpan);
+
+            const timeSpan = document.createElement('div');
+            timeSpan.className = 'prayer-time';
+            timeSpan.textContent = timings[key];
+
+            row.appendChild(info);
+            row.appendChild(timeSpan);
             list.appendChild(row);
         });
     }
@@ -458,7 +477,9 @@
             document.querySelectorAll('.prayer-row').forEach(el => el.classList.remove('next'));
 
             fards.forEach(key => {
-                const [h, m] = timings[key].split(':').map(Number);
+                const parts = timings[key].split(':').map(Number);
+                const h = parts[0];
+                const m = parts[1];
                 const pTime = new Date();
                 pTime.setHours(h, m, 0, 0);
 
@@ -466,11 +487,11 @@
                     triggerAdhan(prayerNames[key]);
                 }
 
-                const preMin = parseInt(document.getElementById('preAdhanSelect').value || '0');
+                const preMin = parseInt(document.getElementById('preAdhanSelect').value || '0', 10);
                 if (preMin > 0) {
                     const preTime = new Date(pTime.getTime() - preMin * 60000);
                     if (now.getHours() === preTime.getHours() && now.getMinutes() === preTime.getMinutes() && now.getSeconds() === 0) {
-                        notifyUser(`اقتربت صلاة ${prayerNames[key]}`, `متبقي ${preMin} دقائق على الأذان`);
+                        notifyUser('اقتربت صلاة ' + prayerNames[key], 'متبقي ' + preMin + ' دقائق على الأذان');
                     }
                 }
 
@@ -485,11 +506,11 @@
             if (nextKey) {
                 const row = document.getElementById('row-' + nextKey);
                 if (row) row.classList.add('next');
-                document.getElementById('nextPrayerName').textContent = `الصلاة القادمة: ${prayerNames[nextKey]}`;
+                document.getElementById('nextPrayerName').textContent = 'الصلاة القادمة: ' + prayerNames[nextKey];
                 const hh = String(Math.floor(minDiff / 3600000)).padStart(2, '0');
                 const mm = String(Math.floor((minDiff % 3600000) / 60000)).padStart(2, '0');
                 const ss = String(Math.floor((minDiff % 60000) / 1000)).padStart(2, '0');
-                document.getElementById('countdownTimer').textContent = `${hh}:${mm}:${ss}`;
+                document.getElementById('countdownTimer').textContent = hh + ':' + mm + ':' + ss;
             }
 
             if (now.getDay() === 5 && now.getHours() === 10 && now.getMinutes() === 0 && now.getSeconds() === 0) {
@@ -503,7 +524,7 @@
     function triggerAdhan(name) {
         audioEl.src = getAdhanUrl();
         audioEl.play().catch(() => {});
-        notifyUser(`حان الآن موعد أذان ${name}`, 'حي على الصلاة، حي على الفلاح');
+        notifyUser('حان الآن موعد أذان ' + name, 'حي على الصلاة، حي على الفلاح');
     }
 
     function toggleTestAdhan() {
@@ -520,18 +541,3 @@
             btn.textContent = '⏹️ إيقاف الصوت';
             audioEl.onended = () => {
                 isPlaying = false;
-                btn.textContent = '🔊 تجربة صوت المؤذن';
-            };
-        }
-    }
-
-    function renderQada() {
-        const data = JSON.parse(localStorage.getItem('qada_data') || '{"Fajr":0,"Dhuhr":0,"Asr":0,"Maghrib":0,"Isha":0}');
-        const list = document.getElementById('qadaList');
-        list.innerHTML = '';
-        ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].forEach(key => {
-            const div = document.createElement('div');
-            div.className = 'qada-row';
-            div.innerHTML = `
-                <span style="font-weight:bold;">صلاة ${prayerNames[key]}</span>
-                <div class="qada-controls">
