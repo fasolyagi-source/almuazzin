@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.fasolyagi.almuazzin",
+      "sha256_cert_fingerprints": [
+        "E7:BD:9E:96:55:6A:FD:41:97:A2:45:B1:FF:6E:F7:B4:EF:32:35:BC:2A:A3:A6:D9:BD:46:91:18:A6:7E:88:E1"
+      ]
+    }
+  }
+]
