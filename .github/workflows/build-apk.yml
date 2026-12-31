@@ -13,7 +13,7 @@ jobs:
       - name: تجهيز ملفات الويب تلقائياً
         run: |
           mkdir -p www
-          cp index.html icon-192.png icon-512.png www/ || true
+          cp index.html icon-192.png icon-512.png *.mp3 www/ || true
 
       - name: تجهيز Node.js
         uses: actions/setup-node@v4
