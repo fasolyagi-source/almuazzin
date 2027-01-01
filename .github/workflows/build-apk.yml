@@ -7,44 +7,39 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: تحميل ملفات المستودع
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: تجهيز ملفات الويب والأصوات
+      - name: Prepare Web Files
         run: |
           mkdir -p www
           cp index.html manifest.json sw.js icon.png *.mp3 www/ || true
 
-      - name: تجهيز Node.js
+      - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: '20'
 
-      - name: تجهيز Java 17
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: بناء مشروع Capacitor وتثبيت الإضافات
+      - name: Setup Android Project
         run: |
           npm install --legacy-peer-deps
           npx cap init "المؤذن" "com.fasolyagi.almuazzin" --web-dir www
           npx cap add android
-
-      - name: إعداد الأيقونة والأصوات وودجت الشاشة الرئيسية (12 ساعة)
-        run: |
-          mkdir -p android/app/src/main/res/raw
+          mkdir -p android/app/src/main/res/raw android/app/src/main/res/layout android/app/src/main/res/xml android/app/src/main/java/com/fasolyagi/almuazzin
           cp *.mp3 android/app/src/main/res/raw/ || true
           rm -rf android/app/src/main/res/mipmap-anydpi-v26
           for dir in android/app/src/main/res/mipmap-*; do
             cp icon.png "$dir/ic_launcher.png" || true
             cp icon.png "$dir/ic_launcher_round.png" || true
-            cp icon.png "$dir/ic_launcher_foreground.png" || true
           done
-
-          mkdir -p android/app/src/main/res/layout android/app/src/main/res/xml android/app/src/main/java/com/fasolyagi/almuazzin
-
+      - name: Build and Upload APK
+        run: |
           cat << 'EOF' > android/app/src/main/res/layout/prayer_widget.xml
           <?xml version="1.0" encoding="utf-8"?>
           <LinearLayout xmlns:android="http://android.com"
@@ -73,14 +68,6 @@ jobs:
                   android:textColor="#FFE69C"
                   android:textSize="14sp"
                   android:textStyle="bold" />
-              <TextView
-                  android:id="@+id/widget_remaining"
-                  android:layout_width="wrap_content"
-                  android:layout_height="wrap_content"
-                  android:layout_marginTop="2dp"
-                  android:text="اضغط لفتح التطبيق وتحديث المواقيت"
-                  android:textColor="#E8F5E9"
-                  android:textSize="12sp" />
           </LinearLayout>
           EOF
 
@@ -97,106 +84,32 @@ jobs:
 
           cat << 'EOF' > android/app/src/main/java/com/fasolyagi/almuazzin/PrayerWidgetProvider.java
           package com.fasolyagi.almuazzin;
-
           import android.app.PendingIntent;
           import android.appwidget.AppWidgetManager;
           import android.appwidget.AppWidgetProvider;
           import android.content.Context;
           import android.content.Intent;
-          import android.content.SharedPreferences;
           import android.widget.RemoteViews;
-          import org.json.JSONObject;
-          import java.util.Calendar;
-
           public class PrayerWidgetProvider extends AppWidgetProvider {
-              private String to12Hour(String time24) {
-                  try {
-                      String[] parts = time24.trim().split(":");
-                      int h = Integer.parseInt(parts[0]);
-                      int m = Integer.parseInt(parts[1].substring(0, 2));
-                      String period = (h >= 12) ? "م" : "ص";
-                      int h12 = h % 12;
-                      if (h12 == 0) h12 = 12;
-                      return String.format("%02d:%02d %s", h12, m, period);
-                  } catch (Exception e) {
-                      return time24;
-                  }
-              }
-
               @Override
               public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
-                  for (int appWidgetId : appWidgetIds) {
+                  for (int id : appWidgetIds) {
                       RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.prayer_widget);
-                      Intent intent = new Intent(context, MainActivity.class);
-                      PendingIntent pendingIntent = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-                      views.setOnClickPendingIntent(R.id.widget_root, pendingIntent);
-
-                      try {
-                          SharedPreferences prefs = context.getSharedPreferences("CapacitorStorage", Context.MODE_PRIVATE);
-                          String jsonStr = prefs.getString("widget_timings", null);
-                          if (jsonStr != null) {
-                              JSONObject timings = new JSONObject(jsonStr);
-                              String[] keys = {"Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"};
-                              String[] names = {"الفجر", "الظهر", "العصر", "المغرب", "العشاء"};
-                              Calendar now = Calendar.getInstance();
-                              int nowMins = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
-                              String nextName = "الفجر", nextTime24 = timings.optString("Fajr", "--:--");
-                              int diffMins = 0;
-                              boolean found = false;
-                              for (int i = 0; i < keys.length; i++) {
-                                  String t = timings.optString(keys[i], "");
-                                  if (t.contains(":")) {
-                                      String[] parts = t.split(":");
-                                      int pMins = Integer.parseInt(parts[0]) * 60 + Integer.parseInt(parts[1].substring(0, 2));
-                                      if (pMins > nowMins) {
-                                          nextName = names[i]; nextTime24 = t; diffMins = pMins - nowMins; found = true; break;
-                                      }
-                                  }
-                              }
-                              if (!found && nextTime24.contains(":")) {
-                                  String[] parts = nextTime24.split(":");
-                                  diffMins = (24 * 60 - nowMins) + Integer.parseInt(parts[0]) * 60 + Integer.parseInt(parts[1].substring(0, 2));
-                              }
-                              int h = diffMins / 60, m = diffMins % 60;
-                              String nextTime12 = to12Hour(nextTime24);
-                              views.setTextViewText(R.id.widget_next_prayer, "🕌 القادم: " + nextName + " (" + nextTime12 + ")");
-                              views.setTextViewText(R.id.widget_remaining, "المتبقي: " + (h > 0 ? h + " س و " + m + " د" : m + " دقيقة"));
-                          }
-                      } catch (Exception ignored) {}
-                      appWidgetManager.updateAppWidget(appWidgetId, views);
+                      PendingIntent pi = PendingIntent.getActivity(context, 0, new Intent(context, MainActivity.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                      views.setOnClickPendingIntent(R.id.widget_root, pi);
+                      appWidgetManager.updateAppWidget(id, views);
                   }
               }
           }
           EOF
 
-          cat << 'EOF' > android/app/src/main/java/com/fasolyagi/almuazzin/MainActivity.java
-          package com.fasolyagi.almuazzin;
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
-          import android.appwidget.AppWidgetManager;
-          import android.content.ComponentName;
-          import android.content.Intent;
-          import android.content.SharedPreferences;
-          import android.os.Build;
-          import com.getcapacitor.BridgeActivity;
-
-          public class MainActivity extends BridgeActivity {
-              private void updW() {
-                  try {
-                      getBridge().getWebView().evaluateJavascript("localStorage.getItem('widget_timings')", v -> {
-                          if (v != null && !v.equals("null") && v.length() > 2) {
-                              String clean = v.substring(1, v.length() - 1).replace("\\\"", "\"");
-                              getSharedPreferences("CapacitorStorage", MODE_PRIVATE).edit().putString("widget_timings", clean).apply();
-                          }
-                          Intent i = new Intent(this, PrayerWidgetProvider.class);
-                          i.setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE);
-                          int[] ids = AppWidgetManager.getInstance(this).getAppWidgetIds(new ComponentName(this, PrayerWidgetProvider.class));
-                          i.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids);
-                          sendBroadcast(i);
-                      });
-                  } catch (Exception ignored) {}
-              }
-
-              private void pinW() {
-                  try {
-                      SharedPreferences p = getSharedPreferences("AlMuazzinPrefs", MODE_PRIVATE);
-                      if (!p.getBoolean("w_pin", false) && Build.VERSION.SDK_INT >= 26) {
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AlMuazzin-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
