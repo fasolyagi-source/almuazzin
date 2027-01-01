@@ -38,11 +38,12 @@ jobs:
             cp icon.png "$dir/ic_launcher.png" || true
             cp icon.png "$dir/ic_launcher_round.png" || true
           done
-      - name: Build and Upload APK
+      - name: Configure Widget and Receiver
         run: |
-          cat << 'EOF' > android/app/src/main/res/layout/prayer_widget.xml
+          NS="http://android.com"
+          cat << EOF > android/app/src/main/res/layout/prayer_widget.xml
           <?xml version="1.0" encoding="utf-8"?>
-          <LinearLayout xmlns:android="http://android.com"
+          <LinearLayout xmlns:android="$NS"
               android:id="@+id/widget_root"
               android:layout_width="match_parent"
               android:layout_height="match_parent"
@@ -71,9 +72,9 @@ jobs:
           </LinearLayout>
           EOF
 
-          cat << 'EOF' > android/app/src/main/res/xml/prayer_widget_info.xml
+          cat << EOF > android/app/src/main/res/xml/prayer_widget_info.xml
           <?xml version="1.0" encoding="utf-8"?>
-          <appwidget-provider xmlns:android="http://android.com"
+          <appwidget-provider xmlns:android="$NS"
               android:minWidth="180dp"
               android:minHeight="60dp"
               android:updatePeriodMillis="1800000"
@@ -102,6 +103,32 @@ jobs:
               }
           }
           EOF
+      - name: Register Pin Widget and Build APK
+        run: |
+          cat << 'EOF' > android/app/src/main/java/com/fasolyagi/almuazzin/MainActivity.java
+          package com.fasolyagi.almuazzin;
+          import android.appwidget.AppWidgetManager;
+          import android.content.ComponentName;
+          import android.content.SharedPreferences;
+          import android.os.Build;
+          import com.getcapacitor.BridgeActivity;
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onResume() {
+                  super.onResume();
+                  SharedPreferences p = getSharedPreferences("AlMuazzinPrefs", MODE_PRIVATE);
+                  if (!p.getBoolean("w_pin", false) && Build.VERSION.SDK_INT >= 26) {
+                      AppWidgetManager m = getSystemService(AppWidgetManager.class);
+                      if (m != null && m.isRequestPinAppWidgetSupported()) {
+                          p.edit().putBoolean("w_pin", true).apply();
+                          m.requestPinAppWidget(new ComponentName(this, PrayerWidgetProvider.class), null, null);
+                      }
+                  }
+              }
+          }
+          EOF
+
+          sed -i 's|</application>|<receiver android:name=".PrayerWidgetProvider" android:exported="true"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/prayer_widget_info" /></receiver></application>|' android/app/src/main/AndroidManifest.xml
 
           npx cap sync android
           cd android
