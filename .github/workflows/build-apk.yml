@@ -181,3 +181,20 @@ jobs:
           main_act = "android/app/src/main/java/com/fasolyagi/almuazzin/MainActivity.java"
           with open(main_act, "r", encoding="utf-8") as f:
               act_code = f.read()
+          act_code = act_code.replace("public class MainActivity extends BridgeActivity {}", "public class MainActivity extends BridgeActivity { private void updW() { try { getBridge().getWebView().evaluateJavascript(\"localStorage.getItem('widget_timings')\", v -> { if (v != null && !v.equals(\"null\")) { String clean = v.substring(1, v.length()-1).replace(\"\\\\\\\"\", \"\\\"\"); getSharedPreferences(\"CapacitorStorage\", MODE_PRIVATE).edit().putString(\"widget_timings\", clean).apply(); } android.content.Intent i = new android.content.Intent(this, PrayerWidgetProvider.class); i.setAction(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE); int[] ids = android.appwidget.AppWidgetManager.getInstance(this).getAppWidgetIds(new android.content.ComponentName(this, PrayerWidgetProvider.class)); i.putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_IDS, ids); sendBroadcast(i); }); } catch (Exception e) {} } @Override public void onResume() { super.onResume(); updW(); } @Override public void onPause() { super.onPause(); updW(); } }")
+          with open(main_act, "w", encoding="utf-8") as f:
+              f.write(act_code)
+          PYEOF
+
+      - name: استخراج ملف APK
+        run: |
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: رفع ملف APK للتحميل
+        uses: actions/upload-artifact@v4
+        with:
+          name: AlMuazzin-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
