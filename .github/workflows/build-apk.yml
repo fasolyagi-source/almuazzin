@@ -32,7 +32,7 @@ jobs:
           npx cap init "المؤذن" "com.fasolyagi.almuazzin" --web-dir www
           npx cap add android
 
-      - name: إضافة الأيقونة والأصوات وودجت الشاشة الرئيسية
+      - name: إضافة الأيقونة والأصوات وودجت الشاشة الرئيسية المتوافق
         run: |
           mkdir -p android/app/src/main/res/raw
           cp *.mp3 android/app/src/main/res/raw/
@@ -62,11 +62,11 @@ jobs:
               android:orientation="vertical"
               android:gravity="center"
               android:padding="12dp">
-              <TextClock
+              <TextView
+                  android:id="@+id/widget_clock"
                   android:layout_width="wrap_content"
                   android:layout_height="wrap_content"
-                  android:format12Hour="hh:mm:ss a"
-                  android:format24Hour="HH:mm:ss"
+                  android:text="00:00"
                   android:textColor="#FFFFFF"
                   android:textSize="22sp"
                   android:textStyle="bold" />
@@ -93,7 +93,7 @@ jobs:
           cat << 'EOF' > android/app/src/main/res/xml/prayer_widget_info.xml
           <?xml version="1.0" encoding="utf-8"?>
           <appwidget-provider xmlns:android="http://android.com"
-              android:minWidth="250dp"
+              android:minWidth="220dp"
               android:minHeight="60dp"
               android:updatePeriodMillis="1800000"
               android:initialLayout="@layout/prayer_widget"
@@ -105,21 +105,59 @@ jobs:
           cat << 'EOF' > android/app/src/main/java/com/fasolyagi/almuazzin/PrayerWidgetProvider.java
           package com.fasolyagi.almuazzin;
 
+          import android.app.AlarmManager;
           import android.app.PendingIntent;
           import android.appwidget.AppWidgetManager;
           import android.appwidget.AppWidgetProvider;
+          import android.content.ComponentName;
           import android.content.Context;
           import android.content.Intent;
           import android.content.SharedPreferences;
           import android.widget.RemoteViews;
           import org.json.JSONObject;
+          import java.text.SimpleDateFormat;
           import java.util.Calendar;
+          import java.util.Date;
+          import java.util.Locale;
 
           public class PrayerWidgetProvider extends AppWidgetProvider {
+              public static final String ACTION_AUTO_UPDATE = "com.fasolyagi.almuazzin.WIDGET_AUTO_UPDATE";
+
+              @Override
+              public void onEnabled(Context context) {
+                  super.onEnabled(context);
+                  scheduleNextMinuteUpdate(context);
+              }
+
+              @Override
+              public void onReceive(Context context, Intent intent) {
+                  super.onReceive(context, intent);
+                  if (ACTION_AUTO_UPDATE.equals(intent.getAction()) || Intent.ACTION_TIME_CHANGED.equals(intent.getAction()) || Intent.ACTION_TIMEZONE_CHANGED.equals(intent.getAction())) {
+                      AppWidgetManager mgr = AppWidgetManager.getInstance(context);
+                      int[] ids = mgr.getAppWidgetIds(new ComponentName(context, PrayerWidgetProvider.class));
+                      onUpdate(context, mgr, ids);
+                      scheduleNextMinuteUpdate(context);
+                  }
+              }
+
+              private void scheduleNextMinuteUpdate(Context context) {
+                  AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+                  Intent intent = new Intent(context, PrayerWidgetProvider.class);
+                  intent.setAction(ACTION_AUTO_UPDATE);
+                  PendingIntent pi = PendingIntent.getBroadcast(context, 777, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                  long nextMin = ((System.currentTimeMillis() / 60000) + 1) * 60000;
+                  if (am != null) {
+                      am.set(AlarmManager.RTC, nextMin, pi);
+                  }
+              }
+
               @Override
               public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
+                  scheduleNextMinuteUpdate(context);
+                  String currentTime = new SimpleDateFormat("hh:mm a", Locale.US).format(new Date());
                   for (int appWidgetId : appWidgetIds) {
                       RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.prayer_widget);
+                      views.setTextViewText(R.id.widget_clock, "🕒 " + currentTime);
                       Intent intent = new Intent(context, MainActivity.class);
                       PendingIntent pendingIntent = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                       views.setOnClickPendingIntent(R.id.widget_root, pendingIntent);
@@ -161,18 +199,3 @@ jobs:
           }
           EOF
 
-          sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET" \/>\n<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" \/>\n<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" \/>\n<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" \/>\n<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" \/>\n<uses-permission android:name="android.permission.USE_EXACT_ALARM" \/>\n<uses-permission android:name="android.permission.POST_NOTIFICATIONS" \/>\n<uses-permission android:name="android.permission.WAKE_LOCK" \/>\n<application/' android/app/src/main/AndroidManifest.xml
-          sed -i 's/<\/application>/<receiver android:name=".PrayerWidgetProvider" android:exported="true"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" \/><\/intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml\/prayer_widget_info" \/><\/receiver>\n<\/application>/' android/app/src/main/AndroidManifest.xml
-
-      - name: استخراج ملف APK
-        run: |
-          npx cap sync android
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug
-
-      - name: رفع ملف APK للتحميل
-        uses: actions/upload-artifact@v4
-        with:
-          name: AlMuazzin-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
