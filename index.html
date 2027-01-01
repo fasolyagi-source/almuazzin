@@ -535,114 +535,113 @@
         }
 
         function updateCountdownAndAlerts() {
-                        const clockEl = document.getElementById('liveClock');
-            if (clockEl) clockEl.textContent = "🕒 " + new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+    const clockEl = document.getElementById('liveClock') || document.getElementById('live-clock') || document.getElementById('clock');
+    if (clockEl) {
+        clockEl.textContent = "🕒 " + new Date().toLocaleTimeString('ar-EG', {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: true
+        });
+    }
 
-            if (!prayerTimes.Fajr) return;
-            const now = new Date(), order = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
-            let nextPrayer = null, nextDate = null;
-            for (let p of order) {
-                const [h, m] = prayerTimes[p].split(':').map(Number);
-                const pDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0);
-                if (pDate > now) { nextPrayer = p; nextDate = pDate; break; }
-            }
-            if (!nextPrayer) {
-                nextPrayer = 'Fajr'; const [h, m] = prayerTimes['Fajr'].split(':').map(Number);
-                nextDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, h, m, 0);
-            }
-            document.querySelectorAll('.prayer-row').forEach(r => r.classList.remove('next'));
-            const activeRow = document.querySelector(`.prayer-row[data-prayer="${nextPrayer}"]`);
-            if (activeRow) activeRow.classList.add('next');
-            document.getElementById('nextPrayerName').textContent = `الصلاة القادمة: ${PRAYER_NAMES_AR[nextPrayer]}`;
-            const diff = Math.max(0, Math.floor((nextDate - now) / 1000));
-            const hrsNum = Math.floor(diff / 3600), minsNum = Math.floor((diff % 3600) / 60);
-            document.getElementById('countdownTimer').textContent = `${String(hrsNum).padStart(2, '0')}:${String(minsNum).padStart(2, '0')}:${String(diff % 60).padStart(2, '0')}`;
-            const currentMinuteKey = `${now.getHours()}:${now.getMinutes()}`;
-            if (lastWidgetMinute !== currentMinuteKey) {
-                lastWidgetMinute = currentMinuteKey;
-                updateLockscreenWidget(nextPrayer, prayerTimes[nextPrayer], hrsNum > 0 ? `${hrsNum} ساعة و ${minsNum} دقيقة` : `${minsNum} دقيقة`);
-            }
-            if (!isCapacitorNative()) checkReminders(now, nextPrayer, diff);
-        }
-
-        function checkReminders(now, nextPrayer, diffSeconds) {
-            const currentHM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, dateStr = now.toISOString().slice(0, 10);
-            ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].forEach(p => {
-                if (prayerTimes[p] === currentHM && now.getSeconds() === 0 && lastTriggeredKey !== `adhan_${dateStr}_${p}`) {
-                    lastTriggeredKey = `adhan_${dateStr}_${p}`;
-                    sendNotification(`حان الآن موعد أذان ${PRAYER_NAMES_AR[p]}`, "حي على الصلاة، حي على الفلاح");
-                    if (document.getElementById('adhanEnabled').checked) testAdhanAudio();
-                }
-            });
-            async function scheduleNativeAndroidAlarms() {
-    if (!window.Capacitor || !window.Capacitor.Plugins || !window.Capacitor.Plugins.LocalNotifications) return;
     if (!prayerTimes || !prayerTimes.Fajr) return;
 
-    try {
-        const { LocalNotifications } = window.Capacitor.Plugins;
-        const perm = await LocalNotifications.requestPermissions();
-        if (perm.display !== 'granted') return;
+    const now = new Date();
+    const dateStr = now.toISOString().slice(0, 10);
+    const prayers = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+    let nextPrayer = null;
+    let nextTime = null;
 
-        const pending = await LocalNotifications.getPending();
-        if (pending.notifications.length > 0) {
-            await LocalNotifications.cancel(pending);
+    for (let p of prayers) {
+        if (!prayerTimes[p]) continue;
+        const [h, m] = prayerTimes[p].split(':').map(Number);
+        const pDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0);
+        if (pDate > now) {
+            nextPrayer = p;
+            nextTime = pDate;
+            break;
         }
+    }
 
-        const notifications = [];
-        const now = new Date();
-        const prayers = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
-        const preMins = parseInt(document.getElementById('preReminderMins')?.value || "5", 10);
-        let idCounter = 100;
+    if (!nextPrayer) {
+        nextPrayer = 'Fajr';
+        const [h, m] = prayerTimes.Fajr.split(':').map(Number);
+        nextTime = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, h, m, 0);
+    }
 
-        prayers.forEach(p => {
-            const [h, m] = prayerTimes[p].split(':').map(Number);
-            const pDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0);
+    const diff = Math.floor((nextTime - now) / 1000);
+    const hrs = String(Math.floor(diff / 3600)).padStart(2, '0');
+    const mins = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
+    const secs = String(diff % 60).padStart(2, '0');
 
-            if (pDate > now) {
-                notifications.push({
-                    id: idCounter++,
-                    title: `حان الآن موعد أذان ${PRAYER_NAMES[p]}`,
-                    body: `حي على الصلاة - ${prayerTimes[p]}`,
-                    schedule: { at: pDate, allowWhileIdle: true },
-                    smallIcon: 'ic_launcher'
-                });
+    const nextNameEl = document.getElementById('nextPrayerName') || document.getElementById('next-prayer-name');
+    const countdownEl = document.getElementById('countdownTimer') || document.getElementById('countdown-timer');
+    if (nextNameEl) nextNameEl.textContent = `الصلاة القادمة: ${PRAYER_NAMES[nextPrayer]}`;
+    if (countdownEl) countdownEl.textContent = `${hrs}:${mins}:${secs}`;
+
+    if (typeof updateLockscreenWidget === 'function') {
+        updateLockscreenWidget(PRAYER_NAMES[nextPrayer], `${hrs}:${mins}:${secs}`);
+    }
+
+    if (diff === 0 && nextPrayer !== 'Sunrise') {
+        const adhanKey = `adhan_${dateStr}_${nextPrayer}`;
+        if (lastTriggeredKey !== adhanKey) {
+            lastTriggeredKey = adhanKey;
+            sendNotification(`حان الآن موعد أذان ${PRAYER_NAMES[nextPrayer]}`, "حي على الصلاة، حي على الفلاح");
+            if (document.getElementById('adhanEnabled')?.checked && typeof playAdhan === 'function') {
+                playAdhan();
             }
-
-            if (preMins > 0) {
-                const preDate = new Date(pDate.getTime() - preMins * 60000);
-                if (preDate > now) {
-                    notifications.push({
-                        id: idCounter++,
-                        title: `اقترب موعد صلاة ${PRAYER_NAMES[p]}`,
-                        body: `متبقي ${preMins} دقائق على الأذان`,
-                        schedule: { at: preDate, allowWhileIdle: true },
-                        smallIcon: 'ic_launcher'
-                    });
-                }
-            }
-        });
-
-        const fridayEnabled = document.getElementById('fridayReminder')?.checked !== false;
-        if (fridayEnabled) {
-            notifications.push({
-                id: 999,
-                title: "جمعة مباركة 🕌",
-                body: "تذكير بقراءة سورة الكهف والإكثار من الصلاة على النبي ﷺ",
-                schedule: {
-                    on: { weekday: 6, hour: 10, minute: 0 },
-                    allowWhileIdle: true
-                },
-                smallIcon: 'ic_launcher'
-            });
         }
+    }
 
-        if (notifications.length > 0) {
-            await LocalNotifications.schedule({ notifications });
+    const preMins = parseInt(document.getElementById('preReminderMins')?.value || "5", 10);
+    if (preMins > 0 && nextPrayer !== 'Sunrise' && diff <= preMins * 60 && diff > (preMins * 60) - 55) {
+        const preKey = `pre_${dateStr}_${nextPrayer}`;
+        if (lastTriggeredKey !== preKey) {
+            lastTriggeredKey = preKey;
+            sendNotification(`اقترب موعد صلاة ${PRAYER_NAMES[nextPrayer]}`, `متبقي ${preMins} دقائق على الأذان`);
         }
-    } catch (err) {
-        console.error("Alarm schedule error:", err);
+    }
+
+    const fridayEnabled = document.getElementById('fridayReminder')?.checked !== false;
+    if (fridayEnabled && now.getDay() === 5 && now.getHours() >= 9 && now.getHours() <= 11) {
+        const friKey = `fri_${dateStr}`;
+        if (lastTriggeredKey !== friKey && localStorage.getItem('last_fri_alert') !== dateStr) {
+            lastTriggeredKey = friKey;
+            localStorage.setItem('last_fri_alert', dateStr);
+            sendNotification("جمعة مباركة 🕌", "تذكير بقراءة سورة الكهف والإكثار من الصلاة على النبي ﷺ");
+        }
     }
 }
+
+async function sendNotification(title, body) {
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) {
+        try {
+            const { LocalNotifications } = window.Capacitor.Plugins;
+            await LocalNotifications.requestPermissions();
+            await LocalNotifications.schedule({
+                notifications: [{
+                    title: title,
+                    body: body,
+                    id: Math.floor(Math.random() * 100000),
+                    schedule: { at: new Date(Date.now() + 1000), allowWhileIdle: true },
+                    smallIcon: 'ic_launcher'
+                }]
+            });
+            return;
+        } catch (e) {}
+    }
+
+    if ("Notification" in window && Notification.permission === "granted") {
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.ready.then(reg => reg.showNotification(title, { body: body, icon: 'icon.png' }));
+        } else {
+            new Notification(title, { body: body, icon: 'icon.png' });
+        }
+    }
+}
+
 
 
         function requestNotificationsAndLocation() {
