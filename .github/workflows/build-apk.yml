@@ -178,7 +178,14 @@ jobs:
 
           manifest = manifest.replace("<application", perms, 1).replace("</application>", receiver, 1)
           with open(manifest_path, "w", encoding="utf-8") as f:
-              f.write(manifest)
+              f.write(manifest)     
+          main_act = "android/app/src/main/java/com/fasolyagi/almuazzin/MainActivity.java"
+          with open(main_act, "r", encoding="utf-8") as f:
+              act_code = f.read()
+          act_code = act_code.replace("public class MainActivity extends BridgeActivity {}", "public class MainActivity extends BridgeActivity { private void updW() { android.content.Intent i = new android.content.Intent(this, PrayerWidgetProvider.class); i.setAction(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE); int[] ids = android.appwidget.AppWidgetManager.getInstance(this).getAppWidgetIds(new android.content.ComponentName(this, PrayerWidgetProvider.class)); i.putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_IDS, ids); sendBroadcast(i); } @Override public void onResume() { super.onResume(); updW(); } @Override public void onPause() { super.onPause(); updW(); } }")
+          with open(main_act, "w", encoding="utf-8") as f:
+              f.write(act_code)
+
           PYEOF
 
       - name: استخراج ملف APK
