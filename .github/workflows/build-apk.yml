@@ -32,7 +32,7 @@ jobs:
           npx cap init "المؤذن" "com.fasolyagi.almuazzin" --web-dir www
           npx cap add android
 
-      - name: إضافة الأيقونة والأصوات وودجت الشاشة الرئيسية المتوافق
+      - name: إضافة الأيقونة والأصوات وودجت الشاشة الرئيسية
         run: |
           mkdir -p android/app/src/main/res/raw
           cp *.mp3 android/app/src/main/res/raw/
@@ -43,16 +43,57 @@ jobs:
             cp icon-512.png "$dir/ic_launcher_foreground.png" || true
           done
 
-          NS="http://android.com"
-          mkdir -p android/app/src/main/res/layout android/app/src/main/res/xml android/app/src/main/res/drawable
+          mkdir -p android/app/src/main/res/layout android/app/src/main/res/xml android/app/src/main/java/com/fasolyagi/almuazzin
 
-          printf '<?xml version="1.0" encoding="utf-8"?>\n<shape xmlns:android="%s">\n  <gradient android:startColor="#0f5132" android:endColor="#198754" android:angle="135"/>\n  <corners android:radius="18dp"/>\n</shape>\n' "$NS" > android/app/src/main/res/drawable/widget_bg.xml
+          cat << 'EOF' > android/app/src/main/res/layout/prayer_widget.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://android.com"
+              android:id="@+id/widget_root"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:background="#0f5132"
+              android:orientation="vertical"
+              android:gravity="center"
+              android:padding="10dp">
+              <TextView
+                  android:id="@+id/widget_clock"
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:text="00:00"
+                  android:textColor="#FFFFFF"
+                  android:textSize="20sp"
+                  android:textStyle="bold" />
+              <TextView
+                  android:id="@+id/widget_next_prayer"
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="4dp"
+                  android:text="المؤذن: التذكير بالصلاة"
+                  android:textColor="#FFE69C"
+                  android:textSize="14sp"
+                  android:textStyle="bold" />
+              <TextView
+                  android:id="@+id/widget_remaining"
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="2dp"
+                  android:text="اضغط لتحديث المواقيت"
+                  android:textColor="#E8F5E9"
+                  android:textSize="12sp" />
+          </LinearLayout>
+          EOF
 
-          printf '<?xml version="1.0" encoding="utf-8"?>\n<LinearLayout xmlns:android="%s"\n  android:id="@+id/widget_root"\n  android:layout_width="match_parent"\n  android:layout_height="match_parent"\n  android:background="@drawable/widget_bg"\n  android:orientation="vertical"\n  android:gravity="center"\n  android:padding="12dp">\n  <TextView\n    android:id="@+id/widget_clock"\n    android:layout_width="wrap_content"\n    android:layout_height="wrap_content"\n    android:text="00:00"\n    android:textColor="#FFFFFF"\n    android:textSize="22sp"\n    android:textStyle="bold" />\n  <TextView\n    android:id="@+id/widget_next_prayer"\n    android:layout_width="wrap_content"\n    android:layout_height="wrap_content"\n    android:layout_marginTop="4dp"\n    android:text="🕌 المؤذن: التذكير بالصلاة"\n    android:textColor="#FFE69C"\n    android:textSize="14sp"\n    android:textStyle="bold" />\n  <TextView\n    android:id="@+id/widget_remaining"\n    android:layout_width="wrap_content"\n    android:layout_height="wrap_content"\n    android:layout_marginTop="2dp"\n    android:text="اضغط لفتح التطبيق وتحديث المواقيت"\n    android:textColor="#E8F5E9"\n    android:textSize="12sp" />\n</LinearLayout>\n' "$NS" > android/app/src/main/res/layout/prayer_widget.xml
+          cat << 'EOF' > android/app/src/main/res/xml/prayer_widget_info.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <appwidget-provider xmlns:android="http://android.com"
+              android:minWidth="180dp"
+              android:minHeight="40dp"
+              android:updatePeriodMillis="1800000"
+              android:initialLayout="@layout/prayer_widget"
+              android:resizeMode="horizontal|vertical"
+              android:widgetCategory="home_screen" />
+          EOF
 
-          printf '<?xml version="1.0" encoding="utf-8"?>\n<appwidget-provider xmlns:android="%s"\n  android:minWidth="220dp"\n  android:minHeight="60dp"\n  android:updatePeriodMillis="1800000"\n  android:initialLayout="@layout/prayer_widget"\n  android:resizeMode="horizontal|vertical"\n  android:widgetCategory="home_screen" />\n' "$NS" > android/app/src/main/res/xml/prayer_widget_info.xml
-
-          mkdir -p android/app/src/main/java/com/fasolyagi/almuazzin
           cat << 'EOF' > android/app/src/main/java/com/fasolyagi/almuazzin/PrayerWidgetProvider.java
           package com.fasolyagi.almuazzin;
 
@@ -83,7 +124,7 @@ jobs:
               @Override
               public void onReceive(Context context, Intent intent) {
                   super.onReceive(context, intent);
-                  if (ACTION_AUTO_UPDATE.equals(intent.getAction()) || Intent.ACTION_TIME_CHANGED.equals(intent.getAction()) || Intent.ACTION_TIMEZONE_CHANGED.equals(intent.getAction())) {
+                  if (ACTION_AUTO_UPDATE.equals(intent.getAction()) || Intent.ACTION_TIME_CHANGED.equals(intent.getAction())) {
                       AppWidgetManager mgr = AppWidgetManager.getInstance(context);
                       int[] ids = mgr.getAppWidgetIds(new ComponentName(context, PrayerWidgetProvider.class));
                       onUpdate(context, mgr, ids);
@@ -92,14 +133,14 @@ jobs:
               }
 
               private void scheduleNextMinuteUpdate(Context context) {
-                  AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-                  Intent intent = new Intent(context, PrayerWidgetProvider.class);
-                  intent.setAction(ACTION_AUTO_UPDATE);
-                  PendingIntent pi = PendingIntent.getBroadcast(context, 777, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-                  long nextMin = ((System.currentTimeMillis() / 60000) + 1) * 60000;
-                  if (am != null) {
-                      am.set(AlarmManager.RTC, nextMin, pi);
-                  }
+                  try {
+                      AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+                      Intent intent = new Intent(context, PrayerWidgetProvider.class);
+                      intent.setAction(ACTION_AUTO_UPDATE);
+                      PendingIntent pi = PendingIntent.getBroadcast(context, 777, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                      long nextMin = ((System.currentTimeMillis() / 60000) + 1) * 60000;
+                      if (am != null) am.set(AlarmManager.RTC, nextMin, pi);
+                  } catch (Exception ignored) {}
               }
 
               @Override
@@ -108,7 +149,7 @@ jobs:
                   String currentTime = new SimpleDateFormat("hh:mm a", Locale.US).format(new Date());
                   for (int appWidgetId : appWidgetIds) {
                       RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.prayer_widget);
-                      views.setTextViewText(R.id.widget_clock, "🕒 " + currentTime);
+                      views.setTextViewText(R.id.widget_clock, currentTime);
                       Intent intent = new Intent(context, MainActivity.class);
                       PendingIntent pendingIntent = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                       views.setOnClickPendingIntent(R.id.widget_root, pendingIntent);
@@ -140,7 +181,7 @@ jobs:
                                   diffMins = (24 * 60 - nowMins) + Integer.parseInt(parts[0]) * 60 + Integer.parseInt(parts[1]);
                               }
                               int h = diffMins / 60, m = diffMins % 60;
-                              views.setTextViewText(R.id.widget_next_prayer, "🕌 القادم: " + nextName + " (" + nextTime + ")");
+                              views.setTextViewText(R.id.widget_next_prayer, "القادم: " + nextName + " (" + nextTime + ")");
                               views.setTextViewText(R.id.widget_remaining, "المتبقي: " + (h > 0 ? h + " ساعة و " + m + " دقيقة" : m + " دقيقة"));
                           }
                       } catch (Exception ignored) {}
@@ -150,18 +191,3 @@ jobs:
           }
           EOF
 
-          sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET" \/>\n<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" \/>\n<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" \/>\n<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" \/>\n<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" \/>\n<uses-permission android:name="android.permission.USE_EXACT_ALARM" \/>\n<uses-permission android:name="android.permission.POST_NOTIFICATIONS" \/>\n<uses-permission android:name="android.permission.WAKE_LOCK" \/>\n<application/' android/app/src/main/AndroidManifest.xml
-          sed -i 's/<\/application>/<receiver android:name=".PrayerWidgetProvider" android:exported="true"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" \/><action android:name="com.fasolyagi.almuazzin.WIDGET_AUTO_UPDATE" \/><\/intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml\/prayer_widget_info" \/><\/receiver>\n<\/application>/' android/app/src/main/AndroidManifest.xml
-
-      - name: استخراج ملف APK
-        run: |
-          npx cap sync android
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug
-
-      - name: رفع ملف APK للتحميل
-        uses: actions/upload-artifact@v4
-        with:
-          name: AlMuazzin-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
