@@ -416,7 +416,6 @@
                 }
             } catch (err) { console.error(err); }
         }
-
         function onMuezzinChange() { saveSettings(); scheduleNativeAndroidAlarms(); }
 
         function switchTab(tabId, btn) {
@@ -433,6 +432,364 @@
             if (saved.adhanEnabled !== undefined) document.getElementById('adhanEnabled').checked = saved.adhanEnabled;
             document.getElementById('preReminderMins').value = saved.preReminderMins !== undefined ? saved.preReminderMins : 5;
             if (saved.fridayIntervalHours !== undefined) document.getElementById('fridayIntervalHours').value = saved.fridayIntervalHours;
+            if (saved.calcMethod !== undefined) document.getElementById('calcMethod').value = saved.calcMethod;
+            if (saved.lockscreenWidgetEnabled !== undefined) document.getElementById('lockscreenWidgetEnabled').checked = saved.lockscreenWidgetEnabled;
+        }
+
+        function saveSettings() {
+            localStorage.setItem('muezzin_settings', JSON.stringify({
+                muezzin: document.getElementById('muezzinSelect').value,
+                adhanEnabled: document.getElementById('adhanEnabled').checked,
+                preReminderMins: parseInt(document.getElementById('preReminderMins').value) || 0,
+                fridayIntervalHours: document.getElementById('fridayIntervalHours').value,
+                calcMethod: document.getElementById('calcMethod').value,
+                lockscreenWidgetEnabled: document.getElementById('lockscreenWidgetEnabled').checked
+            }));
+            scheduleNativeAndroidAlarms();
+        }
+
+        function toggleLockscreenWidget() {
+            saveSettings();
+            if (!document.getElementById('lockscreenWidgetEnabled').checked) closeLockscreenWidget();
+            else { lastWidgetMinute = ""; requestNotificationsAndLocation(); }
+        }
+
+        async function closeLockscreenWidget() {
+            if (isCapacitorNative()) {
+                try {
+                    const { LocalNotifications } = window.Capacitor.Plugins;
+                    await LocalNotifications.cancel({ notifications: [{ id: 777 }] });
+                } catch (e) {}
+            }
+            if ('serviceWorker' in navigator && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ type: 'CLOSE_WIDGET' });
+            else if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(reg => reg.getNotifications({ tag: 'muezzin-live-widget' }).then(list => list.forEach(n => n.close())));
+        }
+
+        async function updateLockscreenWidget(nextPrayer, nextTimeStr, remainingText) {
+            if (!document.getElementById('lockscreenWidgetEnabled').checked) return;
+            const currentMin = new Date().getMinutes();
+            if (lastWidgetMinute === currentMin) return;
+            lastWidgetMinute = currentMin;
+
+            const clockNow12 = getCurrentClock12();
+            const widgetTitle = `🕒 ${clockNow12} | القادمة: ${PRAYER_NAMES_AR[nextPrayer]} (${nextTimeStr})`;
+            const widgetBody = `المتبقي للأذان: ${remainingText}`;
+
+            if (isCapacitorNative()) {
+                try {
+                    const { LocalNotifications } = window.Capacitor.Plugins;
+                    const perm = await LocalNotifications.checkPermissions();
+                    if (perm.display === 'granted') {
+                        await LocalNotifications.schedule({
+                            notifications: [{
+                                id: 777,
+                                title: widgetTitle,
+                                body: widgetBody,
+                                schedule: { at: new Date(Date.now() + 500) },
+                                channelId: 'lockscreen_widget_ch',
+                                ongoing: true,
+                                smallIcon: 'ic_launcher'
+                            }]
+                        });
+                    }
+                } catch (e) {}
+                return;
+            }
+
+            if ("Notification" in window && Notification.permission === "granted" && 'serviceWorker' in navigator) {
+                navigator.serviceWorker.ready.then(reg => {
+                    reg.showNotification(widgetTitle, {
+                        body: widgetBody, icon: 'icon.png', badge: 'icon.png',
+                        tag: 'muezzin-live-widget', renotify: false, ongoing: true, silent: true,
+                        actions: [{ action: 'close_widget', title: '✖️ إغلاق' }]
+                    });
+                }).catch(() => {});
+            }
+        }
+
+        function testAdhanAudio() {
+            const audio = document.getElementById('adhanAudio');
+            audio.src = MUEZZIN_FILES[parseInt(document.getElementById('muezzinSelect').value) || 0];
+            audio.play().catch(() => alert("تعذر تشغيل الصوت، يرجى النقر على الشاشة أولاً."));
+        }
+
+        function stopAdhanAudio() {
+            const audio = document.getElementById('adhanAudio');
+            audio.pause(); audio.currentTime = 0;
+        }
+
+        function renderQada() {
+            const qada = JSON.parse(localStorage.getItem('muezzin_qada') || '{"Fajr":0,"Dhuhr":0,"Asr":0,"Maghrib":0,"Isha":0}');
+            const grid = document.getElementById('qadaGrid'); grid.innerHTML = '';
+            ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].forEach(p => {
+                grid.innerHTML += `<div class="qada-item"><span>${PRAYER_NAMES_AR[p]}</span><strong>${qada[p] || 0}</strong><div class="qada-btns"><button onclick="updateQada('${p}', 1)">+</button><button class="minus" onclick="updateQada('${p}', -1)">-</button></div></div>`;
+            });
+        }
+
+        function updateQada(prayer, delta) {
+            const qada = JSON.parse(localStorage.getItem('muezzin_qada') || '{"Fajr":0,"Dhuhr":0,"Asr":0,"Maghrib":0,"Isha":0}');
+            qada[prayer] = Math.max(0, (qada[prayer] || 0) + delta);
+            localStorage.setItem('muezzin_qada', JSON.stringify(qada)); renderQada();
+        }
+
+        function toggleDailyPrayer(prayer) {
+            const todayKey = 'daily_' + new Date().toISOString().slice(0, 10);
+            const state = JSON.parse(localStorage.getItem(todayKey) || '{}');
+            state[prayer] = document.querySelector(`.prayer-row[data-prayer="${prayer}"] input`).checked;
+            localStorage.setItem(todayKey, JSON.stringify(state));
+        }
+
+        function loadDailyPrayers() {
+            const todayKey = 'daily_' + new Date().toISOString().slice(0, 10);
+            const state = JSON.parse(localStorage.getItem(todayKey) || '{}');
+            ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].forEach(p => {
+                const cb = document.querySelector(`.prayer-row[data-prayer="${p}"] input`);
+                if (cb) cb.checked = !!state[p];
+            });
+        }
+
+        function calculateQibla(lat, lon) {
+            const kaabaLat = 21.4225 * Math.PI / 180, kaabaLon = 39.8262 * Math.PI / 180;
+            const userLat = lat * Math.PI / 180, userLon = lon * Math.PI / 180;
+            const y = Math.sin(kaabaLon - userLon);
+            const x = Math.cos(userLat) * Math.tan(kaabaLat) - Math.sin(userLat) * Math.cos(kaabaLon - userLon);
+            qiblaAngle = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+            document.getElementById('qiblaAngleText').textContent = Math.round(qiblaAngle) + '°';
+            document.getElementById('qiblaPointer').style.transform = `rotate(${qiblaAngle}deg)`;
+        }
+        function startCompass() {
+            const statusEl = document.getElementById('compassStatus');
+            window.removeEventListener('deviceorientationabsolute', handleAbsoluteOrientation, true);
+            window.removeEventListener('deviceorientation', handleRelativeOrientation, true);
+            sensorActive = false; usingAbsoluteSensor = false; smoothedHeading = null;
+            if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+                DeviceOrientationEvent.requestPermission().then(res => res === 'granted' ? attachCompassListeners() : statusEl.textContent = "⚠️ تم رفض إذن البوصلة").catch(() => statusEl.textContent = "⚠️ تعذر طلب إذن البوصلة");
+            } else if ('DeviceOrientationEvent' in window) attachCompassListeners();
+            else statusEl.textContent = "⚠️ هذا المتصفح لا يدعم مستشعر البوصلة";
+        }
+
+        function attachCompassListeners() {
+            const statusEl = document.getElementById('compassStatus');
+            statusEl.textContent = "🔄 جاري الاتصال بمستشعر البوصلة...";
+            window.addEventListener('deviceorientationabsolute', handleAbsoluteOrientation, true);
+            window.addEventListener('deviceorientation', handleRelativeOrientation, true);
+            clearTimeout(sensorWatchdog);
+            sensorWatchdog = setTimeout(() => { if (!sensorActive) statusEl.innerHTML = "⚠️ المستشعر لم يستجب. استخدم شريط المعايرة أدناه."; }, 2500);
+        }
+
+        function handleAbsoluteOrientation(e) { if (e.alpha !== null) { usingAbsoluteSensor = true; updateCompassUI((360 - e.alpha) % 360); } }
+        function handleRelativeOrientation(e) {
+            if (usingAbsoluteSensor) return;
+            let h = e.webkitCompassHeading !== undefined && e.webkitCompassHeading !== null ? e.webkitCompassHeading : (e.alpha !== null ? (360 - e.alpha) % 360 : null);
+            if (h !== null) updateCompassUI(h);
+        }
+        function manualRotateCompass(val) { updateCompassUI(parseFloat(val)); }
+
+        function updateCompassUI(rawHeading) {
+            sensorActive = true;
+            if (smoothedHeading === null) smoothedHeading = rawHeading;
+            else {
+                let diff = rawHeading - smoothedHeading;
+                if (diff > 180) diff -= 360; if (diff < -180) diff += 360;
+                smoothedHeading = (smoothedHeading + diff * 0.25 + 360) % 360;
+            }
+            document.getElementById('deviceHeadingText').textContent = Math.round(smoothedHeading) + '°';
+            document.getElementById('compassDial').style.transform = `rotate(${-smoothedHeading}deg)`;
+            let angleDiff = Math.abs(((smoothedHeading - qiblaAngle + 540) % 360) - 180);
+            const wrapper = document.getElementById('compassWrapper'), statusEl = document.getElementById('compassStatus');
+            if (angleDiff <= 5) {
+                wrapper.classList.add('aligned'); statusEl.textContent = "✅ أنت الآن باتجاه القبلة تماماً";
+                statusEl.style.color = "#0f5132"; statusEl.style.fontWeight = "bold";
+            } else {
+                wrapper.classList.remove('aligned'); statusEl.textContent = `حرّك الهاتف حتى يتطابق السهم الذهبي مع المثلث العلوي (الفرق ${Math.round(angleDiff)}°)`;
+                statusEl.style.color = "var(--muted)"; statusEl.style.fontWeight = "normal";
+            }
+        }
+
+        async function fetchPrayerTimes(lat, lon) {
+            const method = document.getElementById('calcMethod').value, timestamp = Math.floor(Date.now() / 1000);
+            const apiUrl = "https://api." + "aladhan" + ".com/v1/timings/" + timestamp + "?latitude=" + lat + "&longitude=" + lon + "&method=" + method;
+            try {
+                const res = await fetch(apiUrl);
+                const data = await res.json();
+                if (data.code === 200) {
+                    const timings = data.data.timings;
+                    ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].forEach(p => {
+                        prayerTimes[p] = timings[p].slice(0, 5);
+                        document.getElementById('time-' + p).textContent = format12Hour(prayerTimes[p]);
+                    });
+                    const hijri = data.data.date.hijri;
+                    document.getElementById('hijriDate').textContent = `${hijri.day} ${hijri.month.ar} ${hijri.year}`;
+                    document.getElementById('locationText').textContent = `📍 ${data.data.meta.timezone}`;
+                    lastWidgetMinute = "";
+                    await scheduleNativeAndroidAlarms();
+                    updateCountdownAndAlerts();
+                    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences) {
+                        window.Capacitor.Plugins.Preferences.set({ key: 'widget_timings', value: JSON.stringify(prayerTimes) });
+                    } else {
+                        localStorage.setItem('widget_timings', JSON.stringify(prayerTimes));
+                    }
+                }
+            } catch (e) {
+                document.getElementById('locationText').textContent = "⚠️ تعذر جلب المواقيت، تحقق من الإنترنت";
+            }
+        }
+
+        function updateCountdownAndAlerts() {
+            const clockEl = document.getElementById('liveClock');
+            if (clockEl) {
+                clockEl.textContent = "🕒 " + new Date().toLocaleTimeString('ar-EG', {
+                    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
+                });
+            }
+
+            if (!prayerTimes || !prayerTimes.Fajr) return;
+
+            const now = new Date();
+            const dateStr = now.toISOString().slice(0, 10);
+            const prayers = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+            let nextPrayer = null, nextTime = null;
+
+            for (let p of prayers) {
+                if (!prayerTimes[p]) continue;
+                const [h, m] = prayerTimes[p].split(':').map(Number);
+                const pDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0);
+                if (pDate > now) { nextPrayer = p; nextTime = pDate; break; }
+            }
+
+            if (!nextPrayer) {
+                nextPrayer = 'Fajr';
+                const [h, m] = prayerTimes.Fajr.split(':').map(Number);
+                nextTime = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, h, m, 0);
+            }
+
+            document.querySelectorAll('.prayer-row').forEach(r => r.classList.remove('next'));
+            const activeRow = document.querySelector(`.prayer-row[data-prayer="${nextPrayer}"]`);
+            if (activeRow) activeRow.classList.add('next');
+
+            const diff = Math.max(0, Math.floor((nextTime - now) / 1000));
+            const hrs = String(Math.floor(diff / 3600)).padStart(2, '0');
+            const mins = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
+            const secs = String(diff % 60).padStart(2, '0');
+
+            const nextTime12 = format12Hour(prayerTimes[nextPrayer]);
+            const nextNameEl = document.getElementById('nextPrayerName');
+            const countdownEl = document.getElementById('countdownTimer');
+
+            if (nextNameEl) nextNameEl.textContent = `الصلاة القادمة: ${PRAYER_NAMES_AR[nextPrayer]} (${nextTime12})`;
+            if (countdownEl) countdownEl.textContent = `${hrs}:${mins}:${secs}`;
+
+            updateLockscreenWidget(nextPrayer, nextTime12, `${hrs}:${mins}`);
+
+            if (diff === 0 && nextPrayer !== 'Sunrise') {
+                const adhanKey = `adhan_${dateStr}_${nextPrayer}`;
+                if (lastTriggeredKey !== adhanKey) {
+                    lastTriggeredKey = adhanKey;
+                    sendNotification(`حان الآن موعد أذان ${PRAYER_NAMES_AR[nextPrayer]}`, "حي على الصلاة، حي على الفلاح");
+                    if (document.getElementById('adhanEnabled')?.checked) playAdhan();
+                }
+            }
+
+            const preMins = parseInt(document.getElementById('preReminderMins')?.value || "5", 10);
+            if (preMins > 0 && nextPrayer !== 'Sunrise' && diff <= preMins * 60 && diff > (preMins * 60) - 55) {
+                const preKey = `pre_${dateStr}_${nextPrayer}`;
+                if (lastTriggeredKey !== preKey) {
+                    lastTriggeredKey = preKey;
+                    playPreReminderTone();
+                    sendNotification(`⏳ اقترب موعد صلاة ${PRAYER_NAMES_AR[nextPrayer]} (${nextTime12})`, `متبقي ${preMins} دقائق على الأذان`);
+                }
+            }
+
+            const fridayInterval = parseInt(document.getElementById('fridayIntervalHours')?.value || "3", 10);
+            if (fridayInterval > 0 && now.getDay() === 5 && now.getHours() >= 9 && now.getHours() <= 21) {
+                const slot = Math.floor((now.getHours() - 9) / fridayInterval);
+                const friKey = `fri_${dateStr}_slot_${slot}`;
+                if (lastTriggeredKey !== friKey && localStorage.getItem(friKey) !== '1') {
+                    lastTriggeredKey = friKey;
+                    localStorage.setItem(friKey, '1');
+                    playPreReminderTone();
+                    sendNotification(`جمعة مباركة 🕌 (${getCurrentClock12()})`, "اللهم صلِّ وسلم على نبينا محمد ﷺ — تذكير بقراءة سورة الكهف");
+                }
+            }
+        }
+
+        async function sendNotification(title, body) {
+            if (isCapacitorNative()) {
+                try {
+                    const { LocalNotifications } = window.Capacitor.Plugins;
+                    await LocalNotifications.requestPermissions();
+                    await LocalNotifications.schedule({
+                        notifications: [{
+                            title: title, body: body, id: Math.floor(Math.random() * 100000),
+                            schedule: { at: new Date(Date.now() + 1000), allowWhileIdle: true },
+                            channelId: 'pre_adhan_alert_ch',
+                            smallIcon: 'ic_launcher'
+                        }]
+                    });
+                    return;
+                } catch (e) {}
+            }
+            if ("Notification" in window && Notification.permission === "granted") {
+                if ('serviceWorker' in navigator) {
+                    navigator.serviceWorker.ready.then(reg => reg.showNotification(title, { body: body, icon: 'icon.png' }));
+                } else {
+                    new Notification(title, { body: body, icon: 'icon.png' });
+                }
+            }
+        }
+
+        function requestNotificationsAndLocation() {
+            if (isCapacitorNative()) scheduleNativeAndroidAlarms();
+            else if ("Notification" in window && Notification.permission !== "granted") {
+                Notification.requestPermission().then(perm => {
+                    if (perm === "granted") { lastWidgetMinute = ""; updateCountdownAndAlerts(); }
+                });
+            } else {
+                lastWidgetMinute = "";
+                updateCountdownAndAlerts();
+            }
+            updateLocationAndTimes();
+        }
+
+        function updateLocationAndTimes() {
+            saveSettings();
+            if ("geolocation" in navigator) {
+                navigator.geolocation.getCurrentPosition(
+                    pos => {
+                        userCoords = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+                        calculateQibla(userCoords.lat, userCoords.lon);
+                        fetchPrayerTimes(userCoords.lat, userCoords.lon);
+                    },
+                    () => {
+                        calculateQibla(userCoords.lat, userCoords.lon);
+                        fetchPrayerTimes(userCoords.lat, userCoords.lon);
+                    }
+                );
+            } else {
+                calculateQibla(userCoords.lat, userCoords.lon);
+                fetchPrayerTimes(userCoords.lat, userCoords.lon);
+            }
+        }
+
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.addEventListener('message', e => {
+                if (e.data && e.data.type === 'WIDGET_CLOSED_BY_USER') {
+                    const cb = document.getElementById('lockscreenWidgetEnabled');
+                    if (cb) { cb.checked = false; saveSettings(); }
+                }
+            });
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadSettings();
+            renderQada();
+            loadDailyPrayers();
+            requestNotificationsAndLocation();
+            setInterval(updateCountdownAndAlerts, 1000);
+            if ('serviceWorker' in navigator && !isCapacitorNative()) {
+                navigator.serviceWorker.register('sw.js?v=3').catch(() => {});
+            }
+        });
     </script>
 </body>
 </html>
