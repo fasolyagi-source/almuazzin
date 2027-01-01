@@ -1,0 +1,90 @@
+name: Build Google Play AAB
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-aab:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare Web Files
+        run: |
+          mkdir -p www
+          cp index.html manifest.json sw.js icon.png *.mp3 www/ || true
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android and Assets
+        run: |
+          npm install --legacy-peer-deps
+          npx cap init "المؤذن" "com.fasolyagi.almuazzin" --web-dir www
+          npx cap add android
+          mkdir -p android/app/src/main/res/raw android/app/src/main/res/layout android/app/src/main/res/xml android/app/src/main/java/com/fasolyagi/almuazzin
+          cp *.mp3 android/app/src/main/res/raw/ || true
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          for dir in android/app/src/main/res/mipmap-*; do
+            cp icon.png "$dir/ic_launcher.png" || true
+            cp icon.png "$dir/ic_launcher_round.png" || true
+          done
+      - name: Configure Widget and Release Signing
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          keytool -genkey -v -keystore android/app/release-key.jks -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 -storepass "$KEYSTORE_PASSWORD" -keypass "$KEYSTORE_PASSWORD" -dname "CN=AlMuazzin, OU=App, O=Fasolyagi, L=Damascus, S=Damascus, C=SY"
+
+          python3 - << 'PYEOF'
+          import base64
+          ns = base64.b64decode("aHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vYXBrL3Jlcy9hbmRyb2lk").decode()
+          w_xml = f'''<?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="{ns}" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="#0f5132" android:orientation="vertical" android:gravity="center" android:padding="10dp">
+              <TextClock android:id="@+id/widget_clock" android:layout_width="wrap_content" android:layout_height="wrap_content" android:format12Hour="hh:mm a" android:format24Hour="hh:mm a" android:textColor="#FFFFFF" android:textSize="20sp" android:textStyle="bold" />
+              <TextView android:id="@+id/widget_next_prayer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="🕌 المؤذن: التذكير بالصلاة" android:textColor="#FFE69C" android:textSize="14sp" android:textStyle="bold" />
+              <TextView android:id="@+id/widget_remaining" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="اضغط لفتح التطبيق وتحديث المواقيت" android:textColor="#E8F5E9" android:textSize="12sp" />
+          </LinearLayout>'''
+          i_xml = f'''<?xml version="1.0" encoding="utf-8"?>
+          <appwidget-provider xmlns:android="{ns}" android:minWidth="180dp" android:minHeight="60dp" android:updatePeriodMillis="1800000" android:initialLayout="@layout/prayer_widget" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen|keyguard" />'''
+          open("android/app/src/main/res/layout/prayer_widget.xml", "w", encoding="utf-8").write(w_xml)
+          open("android/app/src/main/res/xml/prayer_widget_info.xml", "w", encoding="utf-8").write(i_xml)
+
+          gradle_path = "android/app/build.gradle"
+          g = open(gradle_path, encoding="utf-8").read()
+          sign_cfg = '''
+              signingConfigs {
+                  release {
+                      storeFile file("release-key.jks")
+                      storePassword System.getenv("KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("KEY_ALIAS")
+                      keyPassword System.getenv("KEYSTORE_PASSWORD")
+                  }
+              }
+          '''
+          g = g.replace("buildTypes {", sign_cfg + "\n    buildTypes {", 1)
+          g = g.replace("release {", "release {\n            signingConfig signingConfigs.release", 1)
+          open(gradle_path, "w", encoding="utf-8").write(g)
+          PYEOF
+
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew bundleRelease
+
+      - name: Upload Google Play AAB and Keystore
+        uses: actions/upload-artifact@v4
+        with:
+          name: GooglePlay-Release-Bundle
+          path: |
+            android/app/build/outputs/bundle/release/app-release.aab
+            android/app/release-key.jks
