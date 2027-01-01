@@ -93,7 +93,8 @@ jobs:
               android:resizeMode="horizontal|vertical"
               android:widgetCategory="home_screen" />
           EOF
-          sed -i 's/^[ \t]*//' android/app/src/main/res/layout/prayer_widget.xml android/app/src/main/res/xml/prayer_widget_info.xml
+          sed -i 's/^ *//' android/app/src/main/res/layout/prayer_widget.xml android/app/src/main/res/xml/prayer_widget_info.xml
+
 
           cat << 'EOF' > android/app/src/main/java/com/fasolyagi/almuazzin/PrayerWidgetProvider.java
           package com.fasolyagi.almuazzin;
@@ -119,7 +120,7 @@ jobs:
               @Override
               public void onEnabled(Context context) {
                   super.onEnabled(context);
-                  scheduleNextMinuteUpdate(context);
+                  
               }
 
               @Override
@@ -146,7 +147,7 @@ jobs:
 
               @Override
               public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
-                  scheduleNextMinuteUpdate(context);
+                  
                   String currentTime = new SimpleDateFormat("hh:mm a", Locale.US).format(new Date());
                   for (int appWidgetId : appWidgetIds) {
                       RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.prayer_widget);
