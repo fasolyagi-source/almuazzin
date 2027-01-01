@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#0f5132">
     <title>المؤذن: التذكير بالصلاة</title>
-    <link rel="manifest" href="manifest.json?v=2">
-    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2">
-    <link rel="apple-touch-icon" href="icon-512.png?v=2">
+    <link rel="manifest" href="manifest.json?v=3">
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=3">
+    <link rel="apple-touch-icon" href="icon-512.png?v=3">
     <style>
         :root {
             --primary: #0f5132;
@@ -21,6 +21,15 @@
         }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif; }
         body { background-color: var(--bg); color: var(--text); padding-bottom: 75px; user-select: none; }
+        #installBanner {
+            display: none; background: #fff3cd; color: #664d03; padding: 12px 15px;
+            border-bottom: 2px solid var(--accent); align-items: center; justify-content: space-between; gap: 10px;
+            position: sticky; top: 0; z-index: 999; box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        #installBanner button {
+            background: var(--primary); color: white; border: none; padding: 8px 14px;
+            border-radius: 8px; font-weight: bold; font-size: 0.85rem; cursor: pointer; white-space: nowrap;
+        }
         header {
             background: linear-gradient(135deg, var(--primary), var(--primary-light));
             color: white; padding: 18px 15px; text-align: center;
@@ -33,7 +42,7 @@
             background: rgba(255,255,255,0.14); margin-top: 12px; padding: 10px;
             border-radius: 14px; border: 1px solid rgba(255,255,255,0.2);
         }
-        .next-prayer-box .title { font-size: 0.9rem; }
+        .next-prayer-box .title { font-size: 0.95rem; font-weight: 600; }
         .next-prayer-box .countdown { font-size: 1.55rem; font-weight: bold; color: #ffe69c; direction: ltr; display: inline-block; margin-top: 2px; }
         .container { max-width: 520px; margin: 0 auto; padding: 14px; }
         .tab-content { display: none; animation: fadeIn 0.25s ease; }
@@ -112,6 +121,8 @@
         }
         .btn:active { opacity: 0.85; }
         .btn-outline { background: transparent; border: 1.5px solid var(--primary); color: var(--primary); margin-top: 8px; }
+        .btn-row { display: flex; gap: 8px; margin-top: 8px; }
+        .btn-row button { flex: 1; padding: 9px 6px; font-size: 0.83rem; }
         .switch-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; gap: 10px; }
         .nav-bar {
             position: fixed; bottom: 0; left: 0; right: 0; background: white;
@@ -125,6 +136,11 @@
     </style>
 </head>
 <body>
+    <div id="installBanner">
+        <span style="font-size: 0.85rem; font-weight: 600;">📲 أضف أيقونة "المؤذن" إلى شاشتك الرئيسية:</span>
+        <button id="installAppBtn" onclick="installPWA()">إضافة الأيقونة</button>
+    </div>
+
     <header>
         <h1>🕌 المؤذن: التذكير بالصلاة</h1>
         <div id="liveClock" style="font-size: 1.35rem; font-weight: bold; color: #ffffff; margin-top: 8px; direction: ltr; letter-spacing: 1px;">🕒 --:--:--</div>
@@ -182,10 +198,11 @@
             <div class="card">
                 <div class="section-title">📱 ودجت الشاشة الخارجية وشاشة القفل</div>
                 <div class="switch-row">
-                    <span>إظهار ودجت الصلاة القادمة على شاشة القفل (مع زر ✖️ إغلاق)</span>
+                    <span>إظهار ودجت الصلاة القادمة بنظام 12 ساعة (مع زر ✖️ إغلاق)</span>
                     <input type="checkbox" id="lockscreenWidgetEnabled" checked onchange="toggleLockscreenWidget()">
                 </div>
-                <p style="font-size: 0.8rem; color: var(--muted); margin-top: 4px;">يعرض اسم الصلاة القادمة والوقت المتبقي في شاشة القفل وشريط الإشعارات، ويمكن إغلاقه بضغطة واحدة من زر ✖️ داخل الإشعار.</p>
+                <p style="font-size: 0.8rem; color: var(--muted); margin-top: 4px;">يعرض اسم الصلاة القادمة بتوقيت 12 ساعة (ص/م) والوقت المتبقي في شاشة القفل وشريط الإشعارات.</p>
+                <button class="btn btn-outline" onclick="addHomeScreenShortcut()">📲 إضافة أيقونة التطبيق للشاشة الرئيسية</button>
             </div>
 
             <div class="card">
@@ -203,8 +220,10 @@
                         <option value="7">8. أذان المؤذن الثامن (azan20)</option>
                     </select>
                 </div>
-                <button class="btn btn-outline" id="testAudioBtn" onclick="testAdhanAudio()">▶️ تجربة صوت الأذان</button>
-                <button class="btn btn-outline" style="border-color:#dc3545; color:#dc3545;" onclick="stopAdhanAudio()">⏹️ إيقاف الصوت</button>
+                <div class="btn-row">
+                    <button class="btn btn-outline" onclick="testAdhanAudio()">▶️ تجربة الأذان</button>
+                    <button class="btn btn-outline" style="border-color:#dc3545; color:#dc3545;" onclick="stopAdhanAudio()">⏹️ إيقاف الصوت</button>
+                </div>
 
                 <hr style="margin: 14px 0; border: 0; border-top: 1px solid var(--border);">
 
@@ -219,6 +238,11 @@
                 <div class="switch-row">
                     <span>تذكير سنن يوم الجمعة (الكهف والصلاة على النبي ﷺ)</span>
                     <input type="checkbox" id="fridayReminder" checked onchange="onMuezzinChange()">
+                </div>
+
+                <div class="btn-row">
+                    <button class="btn btn-outline" onclick="testPreAdhanAlert()">🔔 تجربة تنبيه 5 دقائق</button>
+                    <button class="btn btn-outline" onclick="testFridayAlert()">🕌 تجربة تنبيه الجمعة</button>
                 </div>
             </div>
 
@@ -250,7 +274,37 @@
         const MUEZZIN_FILES = ["azan1.mp3", "azan7.mp3", "azan8.mp3", "azan9.mp3", "azan13.mp3", "azan14.mp3", "azan18.mp3", "azan20.mp3"];
         const PRAYER_NAMES_AR = { Fajr: "الفجر", Sunrise: "الشروق", Dhuhr: "الظهر", Asr: "العصر", Maghrib: "المغرب", Isha: "العشاء" };
         let prayerTimes = {}, userCoords = { lat: 33.5138, lon: 36.2765 }, qiblaAngle = 164;
-        let lastTriggeredKey = "", lastWidgetMinute = "", smoothedHeading = null, sensorActive = false, usingAbsoluteSensor = false, sensorWatchdog = null;
+        let lastWidgetMinute = "", smoothedHeading = null, sensorActive = false, usingAbsoluteSensor = false, sensorWatchdog = null;
+        let deferredInstallPrompt = null;
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            const banner = document.getElementById('installBanner');
+            if (banner) banner.style.display = 'flex';
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            const banner = document.getElementById('installBanner');
+            if (banner) banner.style.display = 'none';
+        });
+
+        async function installPWA() {
+            if (deferredInstallPrompt) {
+                deferredInstallPrompt.prompt();
+                const { outcome } = await deferredInstallPrompt.userChoice;
+                if (outcome === 'accepted') document.getElementById('installBanner').style.display = 'none';
+                deferredInstallPrompt = null;
+            } else {
+                addHomeScreenShortcut();
+            }
+        }
+
+        function addHomeScreenShortcut() {
+            if (deferredInstallPrompt) installPWA();
+            else alert("لإضافة الأيقونة للشاشة الرئيسية:\nاضغط على النقاط الثلاث (⋮) في أعلى متصفح كروم، ثم اختر 'الإضافة إلى الشاشة الرئيسية' أو 'تثبيت التطبيق'.");
+        }
 
         function format12Hour(time24) {
             if (!time24 || !time24.includes(':')) return time24;
@@ -279,13 +333,24 @@
                 const gain = ctx.createGain();
                 osc.type = 'sine';
                 osc.frequency.setValueAtTime(880, ctx.currentTime);
-                gain.gain.setValueAtTime(0.3, ctx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.2);
+                gain.gain.setValueAtTime(0.35, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.4);
                 osc.connect(gain);
                 gain.connect(ctx.destination);
                 osc.start();
-                osc.stop(ctx.currentTime + 1.2);
+                osc.stop(ctx.currentTime + 1.4);
             } catch (e) {}
+        }
+
+        function testPreAdhanAlert() {
+            const preMins = parseInt(document.getElementById('preReminderMins').value) || 5;
+            playPreReminderTone();
+            sendNotification(`⏳ اقترب موعد الصلاة`, `تجربة: متبقي ${preMins} دقائق على الأذان`);
+        }
+
+        function testFridayAlert() {
+            playPreReminderTone();
+            sendNotification("جمعة مباركة 🕌", "تجربة: تذكير بقراءة سورة الكهف والإكثار من الصلاة على النبي ﷺ");
         }
 
         async function scheduleNativeAndroidAlarms() {
@@ -304,11 +369,13 @@
                 const pending = await LocalNotifications.getPending();
                 if (pending.notifications && pending.notifications.length > 0) await LocalNotifications.cancel(pending);
                 if (!document.getElementById('adhanEnabled').checked) return;
+
                 const now = new Date(), prayers = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
-                const preMins = parseInt(document.getElementById('preReminderMins').value) || 0;
+                const preMins = parseInt(document.getElementById('preReminderMins').value) || 5;
                 const notificationsList = [];
                 let notifId = 100;
-                for (let dayOffset = 0; dayOffset < 2; dayOffset++) {
+
+                for (let dayOffset = 0; dayOffset < 3; dayOffset++) {
                     for (let p of prayers) {
                         const [h, m] = prayerTimes[p].split(':').map(Number);
                         const pDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, h, m, 0);
@@ -329,14 +396,15 @@
                             }
                         }
                     }
-                }
-                if (document.getElementById('fridayReminder')?.checked !== false) {
-                    notificationsList.push({
-                        id: 999, title: "جمعة مباركة 🕌",
-                        body: "تذكير بقراءة سورة الكهف والإكثار من الصلاة على النبي ﷺ",
-                        schedule: { on: { weekday: 6, hour: 10, minute: 0 }, allowWhileIdle: true },
-                        smallIcon: 'ic_launcher'
-                    });
+                    const checkDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, 10, 0, 0);
+                    if (checkDay.getDay() === 5 && checkDay > now && document.getElementById('fridayReminder')?.checked !== false) {
+                        notificationsList.push({
+                            id: 990 + dayOffset, title: "جمعة مباركة 🕌",
+                            body: "تذكير بقراءة سورة الكهف والإكثار من الصلاة على النبي ﷺ",
+                            schedule: { at: checkDay, allowWhileIdle: true },
+                            smallIcon: 'ic_launcher'
+                        });
+                    }
                 }
                 if (notificationsList.length > 0) await LocalNotifications.schedule({ notifications: notificationsList });
             } catch (err) { console.error(err); }
@@ -382,153 +450,6 @@
 
         function closeLockscreenWidget() {
             if ('serviceWorker' in navigator && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ type: 'CLOSE_WIDGET' });
-            else if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(reg => reg.getNotifications({ tag: 'muezzin-live-widget' }).then(list => list.forEach(n => n.close())));
-        }
-
-        function updateLockscreenWidget(nextPrayer, nextTimeStr, remainingText) {
-            if (!document.getElementById('lockscreenWidgetEnabled').checked || !("Notification" in window) || Notification.permission !== "granted") return;
-            const currentMin = new Date().getMinutes();
-            if (lastWidgetMinute === currentMin) return;
-            lastWidgetMinute = currentMin;
-            if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.ready.then(reg => {
-                    reg.showNotification(`🕌 الصلاة القادمة: ${PRAYER_NAMES_AR[nextPrayer]} (${nextTimeStr})`, {
-                        body: `المتبقي للأذان: ${remainingText}`, icon: 'icon-192.png?v=2', badge: 'icon-192.png?v=2',
-                        tag: 'muezzin-live-widget', renotify: false, ongoing: true, silent: true,
-                        actions: [{ action: 'close_widget', title: '✖️ إغلاق' }]
-                    });
-                }).catch(() => {});
-            }
-        }
-
-        function testAdhanAudio() {
-            const audio = document.getElementById('adhanAudio');
-            audio.src = MUEZZIN_FILES[parseInt(document.getElementById('muezzinSelect').value) || 0];
-            audio.play().catch(() => alert("تعذر تشغيل الصوت، يرجى النقر على الشاشة أولاً."));
-        }
-
-        function stopAdhanAudio() {
-            const audio = document.getElementById('adhanAudio');
-            audio.pause(); audio.currentTime = 0;
-        }
-
-        function renderQada() {
-            const qada = JSON.parse(localStorage.getItem('muezzin_qada') || '{"Fajr":0,"Dhuhr":0,"Asr":0,"Maghrib":0,"Isha":0}');
-            const grid = document.getElementById('qadaGrid'); grid.innerHTML = '';
-            ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].forEach(p => {
-                grid.innerHTML += `<div class="qada-item"><span>${PRAYER_NAMES_AR[p]}</span><strong>${qada[p] || 0}</strong><div class="qada-btns"><button onclick="updateQada('${p}', 1)">+</button><button class="minus" onclick="updateQada('${p}', -1)">-</button></div></div>`;
-            });
-        }
-
-        function updateQada(prayer, delta) {
-            const qada = JSON.parse(localStorage.getItem('muezzin_qada') || '{"Fajr":0,"Dhuhr":0,"Asr":0,"Maghrib":0,"Isha":0}');
-            qada[prayer] = Math.max(0, (qada[prayer] || 0) + delta);
-            localStorage.setItem('muezzin_qada', JSON.stringify(qada)); renderQada();
-        }
-
-        function toggleDailyPrayer(prayer) {
-            const todayKey = 'daily_' + new Date().toISOString().slice(0, 10);
-            const state = JSON.parse(localStorage.getItem(todayKey) || '{}');
-            state[prayer] = document.querySelector(`.prayer-row[data-prayer="${prayer}"] input`).checked;
-            localStorage.setItem(todayKey, JSON.stringify(state));
-        }
-
-        function loadDailyPrayers() {
-            const todayKey = 'daily_' + new Date().toISOString().slice(0, 10);
-            const state = JSON.parse(localStorage.getItem(todayKey) || '{}');
-            ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].forEach(p => {
-                const cb = document.querySelector(`.prayer-row[data-prayer="${p}"] input`);
-                if (cb) cb.checked = !!state[p];
-            });
-        }
-
-        function calculateQibla(lat, lon) {
-            const kaabaLat = 21.4225 * Math.PI / 180, kaabaLon = 39.8262 * Math.PI / 180;
-            const userLat = lat * Math.PI / 180, userLon = lon * Math.PI / 180;
-            const y = Math.sin(kaabaLon - userLon);
-            const x = Math.cos(userLat) * Math.tan(kaabaLat) - Math.sin(userLat) * Math.cos(kaabaLon - userLon);
-            qiblaAngle = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
-            document.getElementById('qiblaAngleText').textContent = Math.round(qiblaAngle) + '°';
-            document.getElementById('qiblaPointer').style.transform = `rotate(${qiblaAngle}deg)`;
-        }
-
-        function startCompass() {
-            const statusEl = document.getElementById('compassStatus');
-            window.removeEventListener('deviceorientationabsolute', handleAbsoluteOrientation, true);
-            window.removeEventListener('deviceorientation', handleRelativeOrientation, true);
-            sensorActive = false; usingAbsoluteSensor = false; smoothedHeading = null;
-            if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-                DeviceOrientationEvent.requestPermission().then(res => res === 'granted' ? attachCompassListeners() : statusEl.textContent = "⚠️ تم رفض إذن البوصلة").catch(() => statusEl.textContent = "⚠️ تعذر طلب إذن البوصلة");
-            } else if ('DeviceOrientationEvent' in window) attachCompassListeners();
-            else statusEl.textContent = "⚠️ هذا المتصفح لا يدعم مستشعر البوصلة";
-        }
-
-        function attachCompassListeners() {
-            const statusEl = document.getElementById('compassStatus');
-            statusEl.textContent = "🔄 جاري الاتصال بمستشعر البوصلة...";
-            window.addEventListener('deviceorientationabsolute', handleAbsoluteOrientation, true);
-            window.addEventListener('deviceorientation', handleRelativeOrientation, true);
-            clearTimeout(sensorWatchdog);
-            sensorWatchdog = setTimeout(() => { if (!sensorActive) statusEl.innerHTML = "⚠️ المستشعر لم يستجب. استخدم شريط المعايرة أدناه."; }, 2500);
-        }
-
-        function handleAbsoluteOrientation(e) { if (e.alpha !== null) { usingAbsoluteSensor = true; updateCompassUI((360 - e.alpha) % 360); } }
-        function handleRelativeOrientation(e) {
-            if (usingAbsoluteSensor) return;
-            let h = e.webkitCompassHeading !== undefined && e.webkitCompassHeading !== null ? e.webkitCompassHeading : (e.alpha !== null ? (360 - e.alpha) % 360 : null);
-            if (h !== null) updateCompassUI(h);
-        }
-        function manualRotateCompass(val) { updateCompassUI(parseFloat(val)); }
-
-        function updateCompassUI(rawHeading) {
-            sensorActive = true;
-            if (smoothedHeading === null) smoothedHeading = rawHeading;
-            else {
-                let diff = rawHeading - smoothedHeading;
-                if (diff > 180) diff -= 360; if (diff < -180) diff += 360;
-                smoothedHeading = (smoothedHeading + diff * 0.25 + 360) % 360;
-            }
-            document.getElementById('deviceHeadingText').textContent = Math.round(smoothedHeading) + '°';
-            document.getElementById('compassDial').style.transform = `rotate(${-smoothedHeading}deg)`;
-            let angleDiff = Math.abs(((smoothedHeading - qiblaAngle + 540) % 360) - 180);
-            const wrapper = document.getElementById('compassWrapper'), statusEl = document.getElementById('compassStatus');
-            if (angleDiff <= 5) {
-                wrapper.classList.add('aligned'); statusEl.textContent = "✅ أنت الآن باتجاه القبلة تماماً";
-                statusEl.style.color = "#0f5132"; statusEl.style.fontWeight = "bold";
-            } else {
-                wrapper.classList.remove('aligned'); statusEl.textContent = `حرّك الهاتف حتى يتطابق السهم الذهبي مع المثلث العلوي (الفرق ${Math.round(angleDiff)}°)`;
-                statusEl.style.color = "var(--muted)"; statusEl.style.fontWeight = "normal";
-            }
-        }
-        async function fetchPrayerTimes(lat, lon) {
-            const method = document.getElementById('calcMethod').value, timestamp = Math.floor(Date.now() / 1000);
-            const apiUrl = "https://api." + "aladhan" + ".com/v1/timings/" + timestamp + "?latitude=" + lat + "&longitude=" + lon + "&method=" + method;
-            try {
-                const res = await fetch(apiUrl);
-                const data = await res.json();
-                if (data.code === 200) {
-                    const timings = data.data.timings;
-                    ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].forEach(p => {
-                        prayerTimes[p] = timings[p].slice(0, 5);
-                        document.getElementById('time-' + p).textContent = format12Hour(prayerTimes[p]);
-                    });
-                    const hijri = data.data.date.hijri;
-                    document.getElementById('hijriDate').textContent = `${hijri.day} ${hijri.month.ar} ${hijri.year}`;
-                    document.getElementById('locationText').textContent = `📍 ${data.data.meta.timezone}`;
-                    lastWidgetMinute = "";
-                    scheduleNativeAndroidAlarms();
-                    updateCountdownAndAlerts();
-                    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences) {
-                        window.Capacitor.Plugins.Preferences.set({ key: 'widget_timings', value: JSON.stringify(prayerTimes) });
-                    } else {
-                        localStorage.setItem('widget_timings', JSON.stringify(prayerTimes));
-                    }
-                }
-            } catch (e) {
-                document.getElementById('locationText').textContent = "⚠️ تعذر جلب المواقيت، تحقق من الإنترنت";
-            }
-        }
-
         function updateCountdownAndAlerts() {
             const clockEl = document.getElementById('liveClock');
             if (clockEl) {
@@ -576,30 +497,30 @@
             updateLockscreenWidget(nextPrayer, nextTime12, `${hrs}:${mins}`);
 
             if (diff === 0 && nextPrayer !== 'Sunrise') {
-                const adhanKey = `adhan_${dateStr}_${nextPrayer}`;
-                if (lastTriggeredKey !== adhanKey) {
-                    lastTriggeredKey = adhanKey;
+                const adhanKey = `triggered_adhan_${dateStr}_${nextPrayer}`;
+                if (!localStorage.getItem(adhanKey)) {
+                    localStorage.setItem(adhanKey, '1');
                     sendNotification(`حان الآن موعد أذان ${PRAYER_NAMES_AR[nextPrayer]}`, "حي على الصلاة، حي على الفلاح");
                     if (document.getElementById('adhanEnabled')?.checked) playAdhan();
                 }
             }
 
             const preMins = parseInt(document.getElementById('preReminderMins')?.value || "5", 10);
-            if (preMins > 0 && nextPrayer !== 'Sunrise' && diff <= preMins * 60 && diff > (preMins * 60) - 55) {
-                const preKey = `pre_${dateStr}_${nextPrayer}`;
-                if (lastTriggeredKey !== preKey) {
-                    lastTriggeredKey = preKey;
+            if (preMins > 0 && nextPrayer !== 'Sunrise' && diff <= preMins * 60 && diff > 0) {
+                const preKey = `triggered_pre_${dateStr}_${nextPrayer}`;
+                if (!localStorage.getItem(preKey)) {
+                    localStorage.setItem(preKey, '1');
                     playPreReminderTone();
-                    sendNotification(`اقترب موعد صلاة ${PRAYER_NAMES_AR[nextPrayer]}`, `متبقي ${preMins} دقائق على الأذان`);
+                    sendNotification(`⏳ اقترب موعد صلاة ${PRAYER_NAMES_AR[nextPrayer]}`, `متبقي ${preMins} دقائق على الأذان`);
                 }
             }
 
             const fridayEnabled = document.getElementById('fridayReminder')?.checked !== false;
-            if (fridayEnabled && now.getDay() === 5 && now.getHours() >= 9 && now.getHours() <= 11) {
-                const friKey = `fri_${dateStr}`;
-                if (lastTriggeredKey !== friKey && localStorage.getItem('last_fri_alert') !== dateStr) {
-                    lastTriggeredKey = friKey;
-                    localStorage.setItem('last_fri_alert', dateStr);
+            if (fridayEnabled && now.getDay() === 5 && now.getHours() >= 8 && now.getHours() <= 15) {
+                const friKey = `triggered_fri_${dateStr}`;
+                if (!localStorage.getItem(friKey)) {
+                    localStorage.setItem(friKey, '1');
+                    playPreReminderTone();
                     sendNotification("جمعة مباركة 🕌", "تذكير بقراءة سورة الكهف والإكثار من الصلاة على النبي ﷺ");
                 }
             }
@@ -622,9 +543,9 @@
             }
             if ("Notification" in window && Notification.permission === "granted") {
                 if ('serviceWorker' in navigator) {
-                    navigator.serviceWorker.ready.then(reg => reg.showNotification(title, { body: body, icon: 'icon-192.png?v=2' }));
+                    navigator.serviceWorker.ready.then(reg => reg.showNotification(title, { body: body, icon: 'icon-192.png?v=3' }));
                 } else {
-                    new Notification(title, { body: body, icon: 'icon-192.png?v=2' });
+                    new Notification(title, { body: body, icon: 'icon-192.png?v=3' });
                 }
             }
         }
@@ -678,7 +599,7 @@
             updateLocationAndTimes();
             setInterval(updateCountdownAndAlerts, 1000);
             if ('serviceWorker' in navigator && !isCapacitorNative()) {
-                navigator.serviceWorker.register('sw.js?v=2').catch(() => {});
+                navigator.serviceWorker.register('sw.js?v=3').catch(() => {});
             }
         });
     </script>
