@@ -514,7 +514,10 @@
                     document.getElementById('hijriDate').textContent = `${hijri.day} ${hijri.month.ar} ${hijri.year}`;
                     document.getElementById('locationText').textContent = `📍 ${data.data.meta.timezone}`;
                     lastWidgetMinute = ""; scheduleNativeAndroidAlarms();
+                    
+                   if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences) { window.Capacitor.Plugins.Preferences.set({ key: 'widget_timings', value: JSON.stringify(prayerTimes) }); } else { localStorage.setItem('widget_timings', JSON.stringify(prayerTimes)); }
                 }
+
             } catch (e) { document.getElementById('locationText').textContent = "⚠️ تعذر جلب المواقيت، تحقق من الإنترنت"; }
         }
 
