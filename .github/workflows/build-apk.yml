@@ -26,7 +26,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android Project
+      - name: Setup Android and Assets
         run: |
           npm install --legacy-peer-deps
           npx cap init "المؤذن" "com.fasolyagi.almuazzin" --web-dir www
@@ -38,63 +38,27 @@ jobs:
             cp icon.png "$dir/ic_launcher.png" || true
             cp icon.png "$dir/ic_launcher_round.png" || true
           done
-      - name: Configure Widget and Provider
+      - name: Configure Widget and Build APK
         run: |
           python3 - << 'PYEOF'
-          ns = "http://" + "https://android.com" + "/apk/res/android"
-          with open("android/app/src/main/res/layout/prayer_widget.xml", "w", encoding="utf-8") as f:
-              f.write(f'''<?xml version="1.0" encoding="utf-8"?>
-          <LinearLayout xmlns:android="{ns}"
-              android:id="@+id/widget_root"
-              android:layout_width="match_parent"
-              android:layout_height="match_parent"
-              android:background="#0f5132"
-              android:orientation="vertical"
-              android:gravity="center"
-              android:padding="10dp">
-              <TextClock
-                  android:id="@+id/widget_clock"
-                  android:layout_width="wrap_content"
-                  android:layout_height="wrap_content"
-                  android:format12Hour="hh:mm a"
-                  android:format24Hour="hh:mm a"
-                  android:textColor="#FFFFFF"
-                  android:textSize="20sp"
-                  android:textStyle="bold" />
-              <TextView
-                  android:id="@+id/widget_next_prayer"
-                  android:layout_width="wrap_content"
-                  android:layout_height="wrap_content"
-                  android:layout_marginTop="4dp"
-                  android:text="🕌 المؤذن: التذكير بالصلاة"
-                  android:textColor="#FFE69C"
-                  android:textSize="14sp"
-                  android:textStyle="bold" />
-              <TextView
-                  android:id="@+id/widget_remaining"
-                  android:layout_width="wrap_content"
-                  android:layout_height="wrap_content"
-                  android:layout_marginTop="2dp"
-                  android:text="اضغط لفتح التطبيق وتحديث المواقيت"
-                  android:textColor="#E8F5E9"
-                  android:textSize="12sp" />
-          </LinearLayout>
-          ''')
+          import base64
 
-          with open("android/app/src/main/res/xml/prayer_widget_info.xml", "w", encoding="utf-8") as f:
-              f.write(f'''<?xml version="1.0" encoding="utf-8"?>
-          <appwidget-provider xmlns:android="{ns}"
-              android:minWidth="180dp"
-              android:minHeight="60dp"
-              android:updatePeriodMillis="1800000"
-              android:initialLayout="@layout/prayer_widget"
-              android:resizeMode="horizontal|vertical"
-              android:widgetCategory="home_screen|keyguard" />
-          ''')
-          PYEOF
+          ns = base64.b64decode("aHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vYXBrL3Jlcy9hbmRyb2lk").decode()
 
-          cat << 'EOF' > android/app/src/main/java/com/fasolyagi/almuazzin/PrayerWidgetProvider.java
-          package com.fasolyagi.almuazzin;
+          w_xml = f'''<?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="{ns}" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="#0f5132" android:orientation="vertical" android:gravity="center" android:padding="10dp">
+              <TextClock android:id="@+id/widget_clock" android:layout_width="wrap_content" android:layout_height="wrap_content" android:format12Hour="hh:mm a" android:format24Hour="hh:mm a" android:textColor="#FFFFFF" android:textSize="20sp" android:textStyle="bold" />
+              <TextView android:id="@+id/widget_next_prayer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="🕌 المؤذن: التذكير بالصلاة" android:textColor="#FFE69C" android:textSize="14sp" android:textStyle="bold" />
+              <TextView android:id="@+id/widget_remaining" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="اضغط لفتح التطبيق وتحديث المواقيت" android:textColor="#E8F5E9" android:textSize="12sp" />
+          </LinearLayout>'''
+
+          i_xml = f'''<?xml version="1.0" encoding="utf-8"?>
+          <appwidget-provider xmlns:android="{ns}" android:minWidth="180dp" android:minHeight="60dp" android:updatePeriodMillis="1800000" android:initialLayout="@layout/prayer_widget" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen|keyguard" />'''
+
+          open("android/app/src/main/res/layout/prayer_widget.xml", "w", encoding="utf-8").write(w_xml)
+          open("android/app/src/main/res/xml/prayer_widget_info.xml", "w", encoding="utf-8").write(i_xml)
+
+          java_provider = '''package com.fasolyagi.almuazzin;
           import android.app.PendingIntent;
           import android.appwidget.AppWidgetManager;
           import android.appwidget.AppWidgetProvider;
@@ -154,12 +118,10 @@ jobs:
                       appWidgetManager.updateAppWidget(id, views);
                   }
               }
-          }
-          EOF
-      - name: Sync Register Widget and Build APK
-        run: |
-          cat << 'EOF' > android/app/src/main/java/com/fasolyagi/almuazzin/MainActivity.java
-          package com.fasolyagi.almuazzin;
+          }'''
+          open("android/app/src/main/java/com/fasolyagi/almuazzin/PrayerWidgetProvider.java", "w", encoding="utf-8").write(java_provider)
+
+          java_main = '''package com.fasolyagi.almuazzin;
           import android.appwidget.AppWidgetManager;
           import android.content.ComponentName;
           import android.content.Intent;
@@ -172,7 +134,7 @@ jobs:
                   try {
                       getBridge().getWebView().evaluateJavascript("localStorage.getItem('widget_timings')", v -> {
                           if (v != null && !v.equals("null") && v.length() > 2) {
-                              String clean = v.substring(1, v.length() - 1).replace("\\\"", "\"");
+                              String clean = v.substring(1, v.length() - 1).replace("\\\\\\"", "\\"");
                               getSharedPreferences("CapacitorStorage", MODE_PRIVATE).edit().putString("widget_timings", clean).apply();
                           }
                           Intent i = new Intent(this, PrayerWidgetProvider.class);
@@ -201,8 +163,9 @@ jobs:
                   super.onPause();
                   updW();
               }
-          }
-          EOF
+          }'''
+          open("android/app/src/main/java/com/fasolyagi/almuazzin/MainActivity.java", "w", encoding="utf-8").write(java_main)
+          PYEOF
 
           npx cap sync android
 
