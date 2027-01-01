@@ -28,7 +28,7 @@ jobs:
 
       - name: بناء مشروع Capacitor وتثبيت الإضافات
         run: |
-         npm install --legacy-peer-deps
+          npm install --legacy-peer-deps
           npx cap init "المؤذن" "com.fasolyagi.almuazzin" --web-dir www
           npx cap add android
 
@@ -48,11 +48,9 @@ jobs:
 
           os.makedirs("android/app/src/main/res/layout", exist_ok=True)
           os.makedirs("android/app/src/main/res/xml", exist_ok=True)
-          os.makedirs("android/app/src/main/java/com/fasolyagi/almuazzin", exist_ok=True) 
-          
+          os.makedirs("android/app/src/main/java/com/fasolyagi/almuazzin", exist_ok=True)
+
           ns = "http://schemas." + "android.com" + "/apk/res/android"
-
-
 
           with open("android/app/src/main/res/layout/prayer_widget.xml", "w", encoding="utf-8") as f:
               f.write(f'''<?xml version="1.0" encoding="utf-8"?>
@@ -178,25 +176,8 @@ jobs:
 
           manifest = manifest.replace("<application", perms, 1).replace("</application>", receiver, 1)
           with open(manifest_path, "w", encoding="utf-8") as f:
-              f.write(manifest)     
+              f.write(manifest)
+
           main_act = "android/app/src/main/java/com/fasolyagi/almuazzin/MainActivity.java"
           with open(main_act, "r", encoding="utf-8") as f:
               act_code = f.read()
-          act_code = act_code.replace("public class MainActivity extends BridgeActivity {}", "public class MainActivity extends BridgeActivity { private void updW() { android.content.Intent i = new android.content.Intent(this, PrayerWidgetProvider.class); i.setAction(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE); int[] ids = android.appwidget.AppWidgetManager.getInstance(this).getAppWidgetIds(new android.content.ComponentName(this, PrayerWidgetProvider.class)); i.putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_IDS, ids); sendBroadcast(i); } @Override public void onResume() { super.onResume(); updW(); } @Override public void onPause() { super.onPause(); updW(); } }")
-          with open(main_act, "w", encoding="utf-8") as f:
-              f.write(act_code)
-
-          PYEOF
-
-      - name: استخراج ملف APK
-        run: |
-          npx cap sync android
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug
-
-      - name: رفع ملف APK للتحميل
-        uses: actions/upload-artifact@v4
-        with:
-          name: AlMuazzin-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
