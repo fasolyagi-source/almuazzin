@@ -28,7 +28,7 @@ jobs:
 
       - name: بناء مشروع Capacitor وتثبيت الإضافات
         run: |
-          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/local-notifications @capacitor/preferences
+         npm install --legacy-peer-deps
           npx cap init "المؤذن" "com.fasolyagi.almuazzin" --web-dir www
           npx cap add android
 
