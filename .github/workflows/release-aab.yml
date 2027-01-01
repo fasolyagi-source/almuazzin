@@ -63,7 +63,8 @@ jobs:
           al = os.environ["KEY_ALIAS"]
           gradle_path = "android/app/build.gradle"
           g = open(gradle_path, encoding="utf-8").read()
-          sign_cfg = f'''
+          sign_block = f'''
+          android {{
               signingConfigs {{
                   release {{
                       storeFile file("release-key.jks")
@@ -72,10 +73,14 @@ jobs:
                       keyPassword "{pw}"
                   }}
               }}
+              buildTypes {{
+                  release {{
+                      signingConfig signingConfigs.release
+                  }}
+              }}
+          }}
           '''
-          g = g.replace("buildTypes {", sign_cfg + "\n    buildTypes {", 1)
-          g = g.replace("release {", "release {\n            signingConfig signingConfigs.release", 1)
-          open(gradle_path, "w", encoding="utf-8").write(g)
+          open(gradle_path, "w", encoding="utf-8").write(g + "\n" + sign_block)
           PYEOF
 
           npx cap sync android
