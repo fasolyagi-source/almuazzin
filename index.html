@@ -575,8 +575,9 @@
     const mins = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
     const secs = String(diff % 60).padStart(2, '0');
 
-    const nextNameEl = document.getElementById('nextPrayerName') || document.getElementById('next-prayer-name');
-    const countdownEl = document.getElementById('countdownTimer') || document.getElementById('countdown-timer');
+        const nextNameEl = document.getElementById('nextPrayer') || document.getElementById('next-prayer') || document.getElementById('nextPrayerName') || document.getElementById('next-prayer-name');
+    const countdownEl = document.getElementById('countdown') || document.getElementById('timer') || document.getElementById('countdownTimer') || document.getElementById('countdown-timer');
+
     if (nextNameEl) nextNameEl.textContent = `الصلاة القادمة: ${PRAYER_NAMES[nextPrayer]}`;
     if (countdownEl) countdownEl.textContent = `${hrs}:${mins}:${secs}`;
 
