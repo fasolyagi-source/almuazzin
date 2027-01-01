@@ -561,23 +561,76 @@
                     if (document.getElementById('adhanEnabled').checked) testAdhanAudio();
                 }
             });
-            const preMins = parseInt(document.getElementById('preReminderMins').value) || 0;
-            if (preMins > 0 && nextPrayer !== 'Sunrise' && diffSeconds === preMins * 60 && lastTriggeredKey !== `pre_${dateStr}_${nextPrayer}`) {
-                lastTriggeredKey = `pre_${dateStr}_${nextPrayer}`;
-                sendNotification(`اقترب موعد صلاة ${PRAYER_NAMES_AR[nextPrayer]}`, `متبقي ${preMins} دقائق على الأذان`);
-            }
-            if (now.getDay() === 5 && currentHM === "10:00" && now.getSeconds() === 0 && document.getElementById('fridayReminder').checked && lastTriggeredKey !== `fri_${dateStr}`) {
-                lastTriggeredKey = `fri_${dateStr}`;
-                sendNotification("جمعة مباركة 🕌", "لا تنسَ قراءة سورة الكهف والإكثار من الصلاة على النبي ﷺ");
-            }
+            async function scheduleNativeAndroidAlarms() {
+    if (!window.Capacitor || !window.Capacitor.Plugins || !window.Capacitor.Plugins.LocalNotifications) return;
+    if (!prayerTimes || !prayerTimes.Fajr) return;
+
+    try {
+        const { LocalNotifications } = window.Capacitor.Plugins;
+        const perm = await LocalNotifications.requestPermissions();
+        if (perm.display !== 'granted') return;
+
+        const pending = await LocalNotifications.getPending();
+        if (pending.notifications.length > 0) {
+            await LocalNotifications.cancel(pending);
         }
 
-        function sendNotification(title, body) {
-            if ("Notification" in window && Notification.permission === "granted") {
-                if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(reg => reg.showNotification(title, { body: body, icon: "icon-192.png", tag: "muezzin-alert" })).catch(() => new Notification(title, { body: body, icon: "icon-192.png" }));
-                else new Notification(title, { body: body, icon: "icon-192.png" });
+        const notifications = [];
+        const now = new Date();
+        const prayers = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+        const preMins = parseInt(document.getElementById('preReminderMins')?.value || "5", 10);
+        let idCounter = 100;
+
+        prayers.forEach(p => {
+            const [h, m] = prayerTimes[p].split(':').map(Number);
+            const pDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0);
+
+            if (pDate > now) {
+                notifications.push({
+                    id: idCounter++,
+                    title: `حان الآن موعد أذان ${PRAYER_NAMES[p]}`,
+                    body: `حي على الصلاة - ${prayerTimes[p]}`,
+                    schedule: { at: pDate, allowWhileIdle: true },
+                    smallIcon: 'ic_launcher'
+                });
             }
+
+            if (preMins > 0) {
+                const preDate = new Date(pDate.getTime() - preMins * 60000);
+                if (preDate > now) {
+                    notifications.push({
+                        id: idCounter++,
+                        title: `اقترب موعد صلاة ${PRAYER_NAMES[p]}`,
+                        body: `متبقي ${preMins} دقائق على الأذان`,
+                        schedule: { at: preDate, allowWhileIdle: true },
+                        smallIcon: 'ic_launcher'
+                    });
+                }
+            }
+        });
+
+        const fridayEnabled = document.getElementById('fridayReminder')?.checked !== false;
+        if (fridayEnabled) {
+            notifications.push({
+                id: 999,
+                title: "جمعة مباركة 🕌",
+                body: "تذكير بقراءة سورة الكهف والإكثار من الصلاة على النبي ﷺ",
+                schedule: {
+                    on: { weekday: 6, hour: 10, minute: 0 },
+                    allowWhileIdle: true
+                },
+                smallIcon: 'ic_launcher'
+            });
         }
+
+        if (notifications.length > 0) {
+            await LocalNotifications.schedule({ notifications });
+        }
+    } catch (err) {
+        console.error("Alarm schedule error:", err);
+    }
+}
+
 
         function requestNotificationsAndLocation() {
             if (isCapacitorNative()) scheduleNativeAndroidAlarms();
