@@ -339,6 +339,19 @@
                         }
                     }
                 }
+                        if (document.getElementById('fridayReminder')?.checked !== false) {
+            notificationsList.push({
+                id: 999,
+                title: "جمعة مباركة 🕌",
+                body: "تذكير بقراءة سورة الكهف والإكثار من الصلاة على النبي ﷺ",
+                schedule: { on: { weekday: 6, hour: 10, minute: 0 }, allowWhileIdle: true },
+                smallIcon: 'ic_launcher'
+            });
+        }
+        notificationsList.forEach(n => {
+            if (n.schedule) n.schedule.allowWhileIdle = true;
+        });
+
                 if (notificationsList.length > 0) await LocalNotifications.schedule({ notifications: notificationsList });
             } catch (err) { console.error(err); }
         }
