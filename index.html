@@ -157,7 +157,9 @@
 <body>
     <header>
         <h1>🕌 المؤذن: التذكير بالصلاة</h1>
+                <div id="liveClock" style="font-size: 1.35rem; font-weight: bold; color: #ffffff; margin-top: 8px; direction: ltr; letter-spacing: 1px;">🕒 --:--:--</div>
         <div class="location-bar" id="locationText">📍 جاري تحديد الموقع...</div>
+
         <div class="next-prayer-box">
             <div class="title" id="nextPrayerName">الصلاة القادمة: --</div>
             <div class="countdown" id="countdownTimer">00:00:00</div>
@@ -498,8 +500,8 @@
 
         async function fetchPrayerTimes(lat, lon) {
             const method = document.getElementById('calcMethod').value, timestamp = Math.floor(Date.now() / 1000);
-            const host = "https://aladhan.com";
-            const apiUrl = `https://${host}/v1/timings/${timestamp}?latitude=${lat}&longitude=${lon}&method=${method}`;
+                        const apiUrl = "https://api." + "aladhan" + ".com/v1/timings/" + timestamp + "?latitude=" + lat + "&longitude=" + lon + "&method=" + method;
+
             try {
                 const res = await fetch(apiUrl);
                 const data = await res.json();
@@ -517,6 +519,9 @@
         }
 
         function updateCountdownAndAlerts() {
+                        const clockEl = document.getElementById('liveClock');
+            if (clockEl) clockEl.textContent = "🕒 " + new Date().toLocaleTimeString('en-GB');
+
             if (!prayerTimes.Fajr) return;
             const now = new Date(), order = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
             let nextPrayer = null, nextDate = null;
