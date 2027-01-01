@@ -43,63 +43,14 @@ jobs:
             cp icon-512.png "$dir/ic_launcher_foreground.png" || true
           done
 
+          NS="http://android.com"
           mkdir -p android/app/src/main/res/layout android/app/src/main/res/xml android/app/src/main/res/drawable
-          cat << 'EOF' > android/app/src/main/res/drawable/widget_bg.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <shape xmlns:android="http://android.com">
-              <gradient android:startColor="#0f5132" android:endColor="#198754" android:angle="135"/>
-              <corners android:radius="18dp"/>
-          </shape>
-          EOF
 
-          cat << 'EOF' > android/app/src/main/res/layout/prayer_widget.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <LinearLayout xmlns:android="http://android.com"
-              android:id="@+id/widget_root"
-              android:layout_width="match_parent"
-              android:layout_height="match_parent"
-              android:background="@drawable/widget_bg"
-              android:orientation="vertical"
-              android:gravity="center"
-              android:padding="12dp">
-              <TextView
-                  android:id="@+id/widget_clock"
-                  android:layout_width="wrap_content"
-                  android:layout_height="wrap_content"
-                  android:text="00:00"
-                  android:textColor="#FFFFFF"
-                  android:textSize="22sp"
-                  android:textStyle="bold" />
-              <TextView
-                  android:id="@+id/widget_next_prayer"
-                  android:layout_width="wrap_content"
-                  android:layout_height="wrap_content"
-                  android:layout_marginTop="4dp"
-                  android:text="🕌 المؤذن: التذكير بالصلاة"
-                  android:textColor="#FFE69C"
-                  android:textSize="14sp"
-                  android:textStyle="bold" />
-              <TextView
-                  android:id="@+id/widget_remaining"
-                  android:layout_width="wrap_content"
-                  android:layout_height="wrap_content"
-                  android:layout_marginTop="2dp"
-                  android:text="اضغط لفتح التطبيق وتحديث المواقيت"
-                  android:textColor="#E8F5E9"
-                  android:textSize="12sp" />
-          </LinearLayout>
-          EOF
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<shape xmlns:android="%s">\n  <gradient android:startColor="#0f5132" android:endColor="#198754" android:angle="135"/>\n  <corners android:radius="18dp"/>\n</shape>\n' "$NS" > android/app/src/main/res/drawable/widget_bg.xml
 
-          cat << 'EOF' > android/app/src/main/res/xml/prayer_widget_info.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <appwidget-provider xmlns:android="http://android.com"
-              android:minWidth="220dp"
-              android:minHeight="60dp"
-              android:updatePeriodMillis="1800000"
-              android:initialLayout="@layout/prayer_widget"
-              android:resizeMode="horizontal|vertical"
-              android:widgetCategory="home_screen" />
-          EOF
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<LinearLayout xmlns:android="%s"\n  android:id="@+id/widget_root"\n  android:layout_width="match_parent"\n  android:layout_height="match_parent"\n  android:background="@drawable/widget_bg"\n  android:orientation="vertical"\n  android:gravity="center"\n  android:padding="12dp">\n  <TextView\n    android:id="@+id/widget_clock"\n    android:layout_width="wrap_content"\n    android:layout_height="wrap_content"\n    android:text="00:00"\n    android:textColor="#FFFFFF"\n    android:textSize="22sp"\n    android:textStyle="bold" />\n  <TextView\n    android:id="@+id/widget_next_prayer"\n    android:layout_width="wrap_content"\n    android:layout_height="wrap_content"\n    android:layout_marginTop="4dp"\n    android:text="🕌 المؤذن: التذكير بالصلاة"\n    android:textColor="#FFE69C"\n    android:textSize="14sp"\n    android:textStyle="bold" />\n  <TextView\n    android:id="@+id/widget_remaining"\n    android:layout_width="wrap_content"\n    android:layout_height="wrap_content"\n    android:layout_marginTop="2dp"\n    android:text="اضغط لفتح التطبيق وتحديث المواقيت"\n    android:textColor="#E8F5E9"\n    android:textSize="12sp" />\n</LinearLayout>\n' "$NS" > android/app/src/main/res/layout/prayer_widget.xml
+
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<appwidget-provider xmlns:android="%s"\n  android:minWidth="220dp"\n  android:minHeight="60dp"\n  android:updatePeriodMillis="1800000"\n  android:initialLayout="@layout/prayer_widget"\n  android:resizeMode="horizontal|vertical"\n  android:widgetCategory="home_screen" />\n' "$NS" > android/app/src/main/res/xml/prayer_widget_info.xml
 
           mkdir -p android/app/src/main/java/com/fasolyagi/almuazzin
           cat << 'EOF' > android/app/src/main/java/com/fasolyagi/almuazzin/PrayerWidgetProvider.java
@@ -199,3 +150,4 @@ jobs:
           }
           EOF
 
+          sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET" \/>\n<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" \/>\n<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" \/>\n<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" \/>\n<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" \/>\n<uses-permission android:name="android.permission.USE_EXACT_ALARM" \/>\n<uses-permission android:name="android.permission.POST_NOTIFICATIONS" \/>\n<uses-permission android:name="android.permission.WAKE_LOCK" \/>\n<application/' android/app/src/main/AndroidManifest.xml
