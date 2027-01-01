@@ -191,3 +191,18 @@ jobs:
           }
           EOF
 
+          sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET" \/>\n<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" \/>\n<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" \/>\n<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" \/>\n<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" \/>\n<uses-permission android:name="android.permission.USE_EXACT_ALARM" \/>\n<uses-permission android:name="android.permission.POST_NOTIFICATIONS" \/>\n<uses-permission android:name="android.permission.WAKE_LOCK" \/>\n<application/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/<\/application>/<receiver android:name=".PrayerWidgetProvider" android:exported="true"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" \/><action android:name="com.fasolyagi.almuazzin.WIDGET_AUTO_UPDATE" \/><\/intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml\/prayer_widget_info" \/><\/receiver>\n<\/application>/' android/app/src/main/AndroidManifest.xml
+
+      - name: استخراج ملف APK
+        run: |
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: رفع ملف APK للتحميل
+        uses: actions/upload-artifact@v4
+        with:
+          name: AlMuazzin-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
