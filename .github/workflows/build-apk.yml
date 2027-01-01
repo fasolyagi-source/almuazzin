@@ -43,18 +43,11 @@ jobs:
             cp icon.png "$dir/ic_launcher_foreground.png" || true
           done
 
-          python3 - << 'PYEOF'
-          import os
+          mkdir -p android/app/src/main/res/layout android/app/src/main/res/xml android/app/src/main/java/com/fasolyagi/almuazzin
 
-          os.makedirs("android/app/src/main/res/layout", exist_ok=True)
-          os.makedirs("android/app/src/main/res/xml", exist_ok=True)
-          os.makedirs("android/app/src/main/java/com/fasolyagi/almuazzin", exist_ok=True)
-
-          ns = "http://schemas." + "android.com" + "/apk/res/android"
-
-          with open("android/app/src/main/res/layout/prayer_widget.xml", "w", encoding="utf-8") as f:
-              f.write(f'''<?xml version="1.0" encoding="utf-8"?>
-          <LinearLayout xmlns:android="{ns}"
+          cat << 'EOF' > android/app/src/main/res/layout/prayer_widget.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://android.com"
               android:id="@+id/widget_root"
               android:layout_width="match_parent"
               android:layout_height="match_parent"
@@ -89,20 +82,21 @@ jobs:
                   android:textColor="#E8F5E9"
                   android:textSize="12sp" />
           </LinearLayout>
-          ''')
+          EOF
 
-          with open("android/app/src/main/res/xml/prayer_widget_info.xml", "w", encoding="utf-8") as f:
-              f.write(f'''<?xml version="1.0" encoding="utf-8"?>
-          <appwidget-provider xmlns:android="{ns}"
+          cat << 'EOF' > android/app/src/main/res/xml/prayer_widget_info.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <appwidget-provider xmlns:android="http://android.com"
               android:minWidth="180dp"
               android:minHeight="60dp"
               android:updatePeriodMillis="1800000"
               android:initialLayout="@layout/prayer_widget"
               android:resizeMode="horizontal|vertical"
               android:widgetCategory="home_screen|keyguard" />
-          ''')
+          EOF
 
-          java_code = '''package com.fasolyagi.almuazzin;
+          cat << 'EOF' > android/app/src/main/java/com/fasolyagi/almuazzin/PrayerWidgetProvider.java
+          package com.fasolyagi.almuazzin;
 
           import android.app.PendingIntent;
           import android.appwidget.AppWidgetManager;
@@ -173,95 +167,36 @@ jobs:
                   }
               }
           }
-          '''
-          with open("android/app/src/main/java/com/fasolyagi/almuazzin/PrayerWidgetProvider.java", "w", encoding="utf-8") as f:
-              f.write(java_code)
+          EOF
 
-          manifest_path = "android/app/src/main/AndroidManifest.xml"
-          with open(manifest_path, "r", encoding="utf-8") as f:
-              manifest = f.read()
+          cat << 'EOF' > android/app/src/main/java/com/fasolyagi/almuazzin/MainActivity.java
+          package com.fasolyagi.almuazzin;
 
-          perms = '''<uses-permission android:name="android.permission.INTERNET" />
-          <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-          <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-          <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-          <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-          <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
-          <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-          <uses-permission android:name="android.permission.WAKE_LOCK" />
-          <application'''
+          import android.appwidget.AppWidgetManager;
+          import android.content.ComponentName;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.os.Build;
+          import com.getcapacitor.BridgeActivity;
 
-          receiver = '''<receiver android:name=".PrayerWidgetProvider" android:exported="true">
-              <intent-filter>
-                  <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-              </intent-filter>
-              <meta-data android:name="android.appwidget.provider" android:resource="@xml/prayer_widget_info" />
-          </receiver>
-          </application>'''
-
-          manifest = manifest.replace("<application", perms, 1).replace("</application>", receiver, 1)
-          with open(manifest_path, "w", encoding="utf-8") as f:
-              f.write(manifest)
-                    main_act = "android/app/src/main/java/com/fasolyagi/almuazzin/MainActivity.java"
-          with open(main_act, "r", encoding="utf-8") as f:
-              act_code = f.read()
-          new_act = '''public class MainActivity extends BridgeActivity {
+          public class MainActivity extends BridgeActivity {
               private void updW() {
                   try {
                       getBridge().getWebView().evaluateJavascript("localStorage.getItem('widget_timings')", v -> {
-                          if (v != null && !v.equals("null")) {
-                              String clean = v.substring(1, v.length()-1).replace("\\\\\\"", "\\"");
+                          if (v != null && !v.equals("null") && v.length() > 2) {
+                              String clean = v.substring(1, v.length() - 1).replace("\\\"", "\"");
                               getSharedPreferences("CapacitorStorage", MODE_PRIVATE).edit().putString("widget_timings", clean).apply();
                           }
-                          android.content.Intent i = new android.content.Intent(this, PrayerWidgetProvider.class);
-                          i.setAction(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE);
-                          int[] ids = android.appwidget.AppWidgetManager.getInstance(this).getAppWidgetIds(new android.content.ComponentName(this, PrayerWidgetProvider.class));
-                          i.putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_IDS, ids);
+                          Intent i = new Intent(this, PrayerWidgetProvider.class);
+                          i.setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE);
+                          int[] ids = AppWidgetManager.getInstance(this).getAppWidgetIds(new ComponentName(this, PrayerWidgetProvider.class));
+                          i.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids);
                           sendBroadcast(i);
                       });
-                  } catch (Exception e) {}
+                  } catch (Exception ignored) {}
               }
-              private void pinWidgetOnce() {
+
+              private void pinW() {
                   try {
-                      android.content.SharedPreferences p = getSharedPreferences("AlMuazzinPrefs", MODE_PRIVATE);
-                      if (!p.getBoolean("widget_pinned_asked", false) && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                          android.appwidget.AppWidgetManager awm = getSystemService(android.appwidget.AppWidgetManager.class);
-                          android.content.ComponentName provider = new android.content.ComponentName(this, PrayerWidgetProvider.class);
-                          if (awm != null && awm.isRequestPinAppWidgetSupported()) {
-                              p.edit().putBoolean("widget_pinned_asked", true).apply();
-                              awm.requestPinAppWidget(provider, null, null);
-                          }
-                      }
-                  } catch (Exception e) {}
-              }
-              @Override
-              public void onResume() {
-                  super.onResume();
-                  updW();
-                  pinWidgetOnce();
-              }
-              @Override
-              public void onPause() {
-                  super.onPause();
-                  updW();
-              }
-          }'''
-          act_code = act_code.replace("public class MainActivity extends BridgeActivity {}", new_act)
-          with open(main_act, "w", encoding="utf-8") as f:
-              f.write(act_code)
-          PYEOF
-
-      - name: استخراج ملف APK
-        run: |
-          npx cap sync android
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug
-
-      - name: رفع ملف APK للتحميل
-        uses: actions/upload-artifact@v4
-        with:
-          name: AlMuazzin-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-
-
+                      SharedPreferences p = getSharedPreferences("AlMuazzinPrefs", MODE_PRIVATE);
+                      if (!p.getBoolean("w_pin", false) && Build.VERSION.SDK_INT >= 26) {
