@@ -523,7 +523,7 @@
 
         function updateCountdownAndAlerts() {
                         const clockEl = document.getElementById('liveClock');
-            if (clockEl) clockEl.textContent = "🕒 " + new Date().toLocaleTimeString('en-GB');
+            if (clockEl) clockEl.textContent = "🕒 " + new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
 
             if (!prayerTimes.Fajr) return;
             const now = new Date(), order = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
@@ -611,9 +611,5 @@
             if ('serviceWorker' in navigator && !isCapacitorNative()) navigator.serviceWorker.register('sw.js').catch(() => {});
         });
             </script>
-</body>
-</html>
-
-    </script>
 </body>
 </html>
